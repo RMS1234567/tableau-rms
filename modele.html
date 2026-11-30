@@ -1778,7 +1778,7 @@ setTimeout(function(){[['sante','sante-l','nsante'],['etat_robot','etat-l','neta
     S.unshift({titre:'Tableau de bord à jour',etat:min>60?'bad':min>30?'warn':'ok',detail:(min<90?'il y a '+min+' min':'il y a '+Math.round(min/60)+' h')+(min>30?' : le robot ne tourne plus ou son PC est éteint ; les lignes ci-dessous datent de ce moment':' : le robot tourne'),exemples:[]})}
   const ic={ok:'✓',warn:'!',bad:'✕'},cl={ok:'ok',warn:'warn',bad:'bad'};
   const nb=S.filter(x=>x.etat!=='ok').length;document.getElementById(idn).textContent=nb?nb+' point(s) à voir':'tout est bon';
-  el.innerHTML=S.map(x=>`<div class="it" style="padding:8px 16px;border-top:1px solid var(--line)"><div class="t"><span class="chip ${cl[x.etat]}">${ic[x.etat]}</span> <b>${esc(x.titre)}</b> <span class="tag">${esc(x.detail)}</span></div>${x.exemples&&x.exemples.length&&x.etat!=='ok'?`<div class="sub" style="margin-top:4px">${x.exemples.map(n=>NX[n]?`<b class="lien-fiche" data-fiche="${esc(n)}" style="cursor:pointer;text-decoration:underline">${esc(n)}</b>`:esc(n)).join(' · ')}</div>`:''}</div>`).join('')||'<p class="vide" style="padding:14px">Pas encore de contrôle.</p>';
+  el.innerHTML=S.map(x=>`<div class="it" style="padding:8px 16px;border-top:1px solid var(--line)"><div class="t"><span class="chip ${cl[x.etat]}">${ic[x.etat]}</span> <b>${esc(x.titre)}</b> <span class="tag">${esc(x.detail)}</span></div>${x.exemples&&x.exemples.length&&x.etat!=='ok'?`<div class="sub" style="margin-top:4px">${x.exemples.map(t=>{const m=/^(\d+)( : facture .*)$/.exec(t),n=m?m[1]:t;return NX[n]?`<b class="lien-fiche" data-fiche="${esc(n)}" style="cursor:pointer;text-decoration:underline">${esc(n)}</b>${m?esc(m[2]):''}`:esc(t)}).join(x.exemples.some(t=>t.includes(' : facture '))?'<br>':' · ')}</div>`:''}</div>`).join('')||'<p class="vide" style="padding:14px">Pas encore de contrôle.</p>';
   el.querySelectorAll('[data-fiche]').forEach(b=>b.onclick=()=>fiche(b.dataset.fiche));
   // 16/11 (J, « chiffres d'abord ») : en bas de l'onglet, repliés sur leur titre (ouverts seuls s'il y a un point rouge)
   const sec=el.closest('section'),h=sec.querySelector('h2');sec.classList.add('repli');document.getElementById('p-chiffres').append(sec);
@@ -2342,17 +2342,23 @@ function prixVue(){
 }
 const MOISN=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 let RELTXT='';
+// 1er rapport de chaque commande pour le sous-traitant, avec les équipes qu'il refacture (30/11 : la plomberie d'Amar dans le
+// relevé de Rabah Chafa) ; le prix est alors celui des agendas des deux (prixEq)
+function releveLignes(nom){const qui=[nom,...Object.keys(D.facture_via||{}).filter(a=>D.facture_via[a]===nom)],prem={};
+  RAP.filter(r=>qui.includes(r.par)).forEach(r=>{if(!prem[r.n_nexxio]||r.date<prem[r.n_nexxio].date)prem[r.n_nexxio]=r});return Object.values(prem)}
+releveLignes.noms=()=>[...new Set(RAP.map(r=>r.par).concat(Object.values(D.facture_via||{})))].sort((a,b)=>a.localeCompare(b,'fr'));
+releveLignes.prix=(n,nom)=>Object.values(D.facture_via||{}).includes(nom)?prixEq(n,nom):prixPour(n,nom);
 function releveVue(){
   const se=document.getElementById('rl-eq');
-  const noms=[...new Set(RAP.map(r=>r.par))].sort((a,b)=>a.localeCompare(b,'fr'));
+  const noms=releveLignes.noms();
   if(!se.options.length){se.innerHTML=noms.map(n=>`<option>${esc(n)}</option>`).join('');const g=store.get('rl',{});if(g.eq&&noms.includes(g.eq))se.value=g.eq}
   const nom=se.value, P=PER_RL.get();store.set('rl',{eq:nom});
   if(!nom){document.getElementById('rl-corps').innerHTML='<div class="vide">Aucun rapport lu pour l\'instant : le robot relit les rapports de Nexxio toutes les 30 minutes.</div>';return}
   // 1er rapport de cette équipe pour chaque commande ; la commande compte dans le mois de ce rapport
-  const prem={};RAP.filter(r=>r.par===nom).forEach(r=>{if(!prem[r.n_nexxio]||r.date<prem[r.n_nexxio].date)prem[r.n_nexxio]=r});
-  const lignes=Object.values(prem).filter(r=>dansP(r.date,P)).sort((a,b)=>a.date<b.date?-1:1).map(r=>{const x=NX[r.n_nexxio]||{};const c=(x.sst||x.pl||x.bc||{});return {...r,bc:c.n_bc||r.ref,commune:c.commune||'',prix:prixPour(r.n_nexxio,nom)}});
+  const lignes=releveLignes(nom).filter(r=>dansP(r.date,P)).sort((a,b)=>a.date<b.date?-1:1).map(r=>{const x=NX[r.n_nexxio]||{};const c=(x.sst||x.pl||x.bc||{});return {...r,bc:c.n_bc||r.ref,commune:c.commune||'',prix:releveLignes.prix(r.n_nexxio,nom)}});
   const tot=lignes.reduce((s,l)=>s+(l.prix||0),0), manq=lignes.filter(l=>l.prix==null).length, titreM=PER_RL.titre();
-  document.getElementById('rl-ok').innerHTML=manq?`<span class="chip warn">${manq} prix à mettre dans l'agenda</span>`:(lignes.length?'<span class="chip ok">Tous les prix sont renseignés</span>':'');
+  const via=(D.facture_via||{})[nom];
+  document.getElementById('rl-ok').innerHTML=(via?`<span class="chip warn">Facturé par ${esc(via)} : ses commandes sont dans le relevé de ${esc(via)}, ne pas envoyer celui-ci</span> `:'')+(manq?`<span class="chip warn">${manq} prix à mettre dans l'agenda</span>`:(lignes.length?'<span class="chip ok">Tous les prix sont renseignés</span>':''));
   document.getElementById('rl-corps').innerHTML=`<div style="padding:18px 20px 6px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b style="font-size:16px">RMS BATIMENT</b><div class="sub" style="padding:0">290 rue Ferdinand Perrier, 69800 Saint-Priest</div></div>
     <div style="text-align:right"><b style="font-size:16px">Relevé des interventions · ${esc(titreM)}</b><div class="sub" style="padding:0">${esc(nom)}</div></div></div>
     <p style="margin:14px 0 6px;font-size:13.5px">Bonjour,<br>voici les commandes dont le rapport a été reçu ${esc(/^\d/.test(titreM)||/^du /.test(titreM)?titreM:'en '+titreM)}. Merci d'établir votre facture du montant ci-dessous.</p></div>
@@ -2387,15 +2393,25 @@ const facSst=f=>{if(f.sst)return f.sst;   // table société -> sous-traitant va
   const c={};cmdsF(f).forEach(([n])=>(RAP_N[n]||[]).forEach(r=>{const p=eqDe(r.par);c[p]=(c[p]||0)+1}));
   const b=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];if(b)return b[0];
   const m=motsNom(f.nom);const p=m&&[...new Set(RAP.map(r=>r.par))].find(x=>motsNom(x)===m);return p||f.nom||''};
+// 30/11 : Rabah Chafa renvoie sa facture corrigée sous un autre n° (la n° 13 après la n° 12) : elle était comptée comme une 2e
+// facturation de 7 commandes. Une facture reçue moins de 45 jours après, du même sous-traitant, qui reprend au moins 70 % de ses
+// commandes (3 au moins) la remplace, sauf si l'ancienne est déjà cochée « Payé » (là, c'est bien un risque de double paiement).
+const REMPL=new Map();
+function remplacee(g){if(!REMPL.has(g)){const c=cmdsF(g).map(x=>x[0]),s=facSst(g);
+  REMPL.set(g,c.length>=3&&FAC.find(h=>h!==g&&(h.recu||'')>(g.recu||'')&&new Date(h.recu)-new Date(g.recu)<45*864e5&&facSst(h)===s&&c.filter(n=>cmdsF(h).some(([m])=>m===n)).length>=0.7*c.length)||null)}
+  return PAY.get(g.fichier)?null:REMPL.get(g)}
 function controleFacture(f){
   const nom=facSst(f), lignes=cmdsF(f).map(([n,via])=>{const x=NX[n]||{},s=(D.sst||[]).find(y=>y.n_nexxio===n)||{};
     const prix=nom?prixEq(n,nom):(D.couts||{})[n], mf=(f.montants||{})[n];const rap=(RAP_N[n]||[]).filter(r=>!nom||eqDe(r.par)===nom).map(r=>r.date).sort()[0]||'';
-    const avant=FAC.filter(g=>g!==f&&(g.recu||'')<(f.recu||'')&&!(g.numero&&g.numero===f.numero)&&cmdsF(g).some(([m])=>m===n)&&facSst(g)===nom).map(g=>g.numero||g.fichier);
-    const rq=[];if(!rap)rq.push('pas de rapport');if(prix==null)rq.push('prix pas dans l\'agenda');if(prix!=null&&mf!=null&&Math.abs(mf-prix)>=1)rq.push('facturé '+eur(mf)+' au lieu de '+eur(prix));if(avant.length)rq.push('déjà sur la facture '+avant.join(', '));
-    return {n,via,prix,mf,rap,rq,statut:(x.pl||x.sst||{}).statut||s.statut||'',adresse:((RAP_N[n]||[])[0]||{}).adresse||s.commune||''}});
+    const autres=FAC.filter(g=>g!==f&&!(g.numero&&g.numero===f.numero)&&cmdsF(g).some(([m])=>m===n)&&facSst(g)===nom&&!remplacee(g));
+    // 30/11 : acompte puis solde (4938 de Rabah : 270 puis 150 pour 420 prévus) : si les factures ensemble font le prix prévu, ni écart ni doublon
+    const solde=prix!=null&&mf!=null&&autres.length>0&&autres.every(g=>(g.montants||{})[n]!=null)&&Math.abs(mf+autres.reduce((t,g)=>t+g.montants[n],0)-prix)<1;
+    const avantF=solde?[]:autres.filter(g=>(g.recu||'')<(f.recu||'')), avant=avantF.map(g=>g.numero||g.fichier);
+    const rq=[];if(!rap)rq.push('pas de rapport');if(prix==null)rq.push('prix pas dans l\'agenda');if(!solde&&prix!=null&&mf!=null&&Math.abs(mf-prix)>=1)rq.push('facturé '+eur(mf)+' au lieu de '+eur(prix));if(avant.length)rq.push('déjà sur la facture '+avant.join(', '));
+    return {n,via,prix,mf,rap,rq,solde,avantF,statut:(x.pl||x.sst||{}).statut||s.statut||'',adresse:((RAP_N[n]||[])[0]||{}).adresse||s.commune||''}});
   // écart : ligne par ligne quand la facture donne le montant de chaque commande, sinon total facture - prix agenda
   const ag=lignes.reduce((t,l)=>t+(l.prix||0),0), avecM=lignes.filter(l=>l.mf!=null);
-  const ecart=avecM.length?Math.round(avecM.filter(l=>l.prix!=null).reduce((t,l)=>t+l.mf-l.prix,0)*100)/100:(f.ht!=null&&lignes.length?Math.round((f.ht-ag)*100)/100:null);
+  const ecart=avecM.length?Math.round(avecM.filter(l=>l.prix!=null&&!l.solde).reduce((t,l)=>t+l.mf-l.prix,0)*100)/100:(f.ht!=null&&lignes.length?Math.round((f.ht-ag)*100)/100:null);
   const horsL=avecM.length&&f.ht!=null?Math.round((f.ht-avecM.reduce((t,l)=>t+l.mf,0))*100)/100:0;
   const pb=[];if(f.erreur||f.illisible)pb.push('PDF illisible');
   // même n° et même montant : la même facture envoyée 2 fois (2 mails), pas une double facturation
@@ -2403,6 +2419,7 @@ function controleFacture(f){
   // 16/11 (contrôle des données) : facture rééditée (Khalifa 00020, 3 210 € puis 3 070 €) : l'ancienne version ne compte plus
   const rempl=f.numero&&FAC.find(g=>g!==f&&g.numero===f.numero&&facSst(g)===nom&&g.ht!==f.ht&&(g.recu||'')>(f.recu||''));
   if(rempl)pb.push('remplacée par la version du '+fr((rempl.recu||'').slice(0,10)));
+  const rempl2=!rempl&&remplacee(f);if(rempl2)pb.push('remplacée par la facture '+(rempl2.numero?'n° '+rempl2.numero+' ':'')+'reçue le '+fr((rempl2.recu||'').slice(0,10)));
   if(dbf)pb.push(dbf.ht===f.ht?'même facture reçue 2 fois (le '+fr((dbf.recu||'').slice(0,10))+')':'facture n° '+f.numero+' déjà reçue avec un autre montant');
   const lgE=lignes.filter(l=>l.rq.some(r=>/^facturé/.test(r))).length;if(lgE)pb.push(lgE+' ligne(s) à un autre prix');if(f.ht==null&&!f.erreur)pb.push('montant non trouvé');if(!lignes.length&&!f.erreur)pb.push(f.sans_pdf?'facture en lien : détail à ouvrir dans le mail':'aucune commande reconnue');if(horsL>=1)pb.push(eur(horsL)+' sur des lignes non reconnues');
   const sr=lignes.filter(l=>!l.rap).length, sp=lignes.filter(l=>l.prix==null).length, dbl=lignes.filter(l=>l.rq.some(r=>/déjà/.test(r))).length;
@@ -2478,6 +2495,26 @@ function rapprochementVue(L,eq,P){
     ${x.nf.length?`<h4 style="margin:14px 0 6px">Rapport reçu, pas encore facturé (${x.nf.length})</h4><div class="wrap"><table><thead><tr><th>Commande</th><th>Rapport du</th><th class="num">Prix agenda</th></tr></thead><tbody>${x.nf.sort((a,b)=>a.rap<b.rap?-1:1).map(c=>`<tr><td><b>${esc(c.n)}</b></td><td class="nw">${fr(c.rap)}</td><td class="num">${c.prix!=null?eur(c.prix):'<span class="chip warn">à mettre</span>'}</td></tr>`).join('')}</tbody></table></div>`:''}`:'';
   document.querySelectorAll('#trq tr[data-rq]').forEach(tr=>tr.onclick=()=>{RQSEL=RQSEL===tr.dataset.rq?'':tr.dataset.rq;facturesVue()});
 }
+// 30/11 (audit, « brouillon de correction ») : pour un sous-traitant, le texte à copier qui explique ce qui ne colle pas dans
+// ses factures : montant différent du prix prévu, commande déjà facturée, rapport pas reçu, montants sans commande reconnue.
+// Seulement du texte : aucun mail n'est créé ni envoyé d'ici. Jamais de nom, d'adresse ni de téléphone (n° de commande seuls).
+// Un prix absent de l'agenda est à remplir par RMS : il n'est pas demandé au sous-traitant. Factures des 60 derniers jours,
+// ni payées ni validées en bon à payer.
+function brouillonCorrection(nom,L){
+  const de=f=>`facture${f.numero?' n° '+f.numero:''}${f.date?' du '+fr(f.date):' reçue le '+fr((f.recu||'').slice(0,10))}`;
+  const blocs=L.filter(x=>x.classe!=='conforme'&&(x.f.recu||'').slice(0,10)>=jr(60)&&!BAP.get(x.f.fichier)&&!PAY.get(x.f.fichier)
+      &&!x.pb.some(p=>/même facture reçue 2 fois|^remplacée par/.test(p))).sort((a,b)=>(a.f.recu||'')<(b.f.recu||'')?-1:1).map(x=>{
+    const pts=[];
+    x.lignes.forEach(l=>{
+      if(l.avantF.length)pts.push(`- Commande ${l.n} : elle figure déjà sur votre ${l.avantF.map(de).join(' et sur votre ')}. Pouvez-vous le vérifier et la retirer si elle est comptée deux fois ?`);
+      // seulement quand il facture plus que prévu : moins que prévu (acompte, ou en notre faveur) reste à regarder dans le tableau
+      if(!l.solde&&!l.avantF.length&&l.prix!=null&&l.mf!=null&&l.mf-l.prix>=1)pts.push(`- Commande ${l.n} : facturée ${eur(l.mf)} HT, montant prévu ${eur(l.prix)} HT.`);
+      if(!l.rap)pts.push(`- Commande ${l.n} : nous n'avons pas encore votre rapport d'intervention. Pouvez-vous nous l'envoyer ?`)});
+    const hors=x.pb.find(p=>/sur des lignes non reconnues/.test(p));
+    if(hors)pts.push(`- ${hors.replace(' sur des lignes non reconnues','')} HT sans numéro de commande reconnu : pouvez-vous préciser à quelles commandes ils correspondent ?`);
+    return pts.length?`Votre ${de(x.f)}${x.f.ht!=null?' ('+eur(x.f.ht)+' HT)':''} :\n${pts.join('\n')}`:''}).filter(Boolean);
+  return blocs.length?{n:blocs.length,texte:`Objet : ${blocs.length>1?'Vos factures':'Votre facture'} à vérifier\n\nBonjour,\n\nNous avons contrôlé ${blocs.length>1?'vos dernières factures':'votre dernière facture'}. Quelques points sont à revoir :\n\n${blocs.join('\n\n')}\n\nMerci de nous répondre ou de nous envoyer une facture corrigée.\n\nCordialement,\nRMS BATIMENT`}:null;
+}
 // 13/11 (J) : bon à payer par sous-traitant. Une facture reçue 2 fois (même n°, même montant) ne compte qu'une fois.
 function bapVue(L,eq,P){
   const nonP=L.filter(x=>(!eq||x.nom===eq)&&dansP((x.f.date||x.f.recu||'').slice(0,10),P)&&!PAY.get(x.f.fichier)&&!x.pb.some(p=>/même facture reçue 2 fois|^remplacée par/.test(p)));
@@ -2494,6 +2531,7 @@ function bapVue(L,eq,P){
       ${v.length?`<span class="chip ok">Bon à payer validé ${e0(som(v))} (${v.length})</span>`:''}${o.length?`<span class="chip info">Conformes à valider ${e0(som(o))} (${o.length})</span>`:''}${k.length?`<span class="chip warn">À vérifier ${e0(som(k))} (${k.length})</span>`:''}
       ${o.length?`<button class="btn prim" data-bapv="${esc(nom)}" title="Un clic : ces ${o.length} factures conformes deviennent un bon à payer. Rien n'est payé ni envoyé.">Valider les ${o.length} conformes</button>`:''}
       ${v.length?`<button class="btn" data-bapc="${esc(nom)}">Copier le bon à payer</button>`:''}</h4>
+      ${(br=>br?`<details class="det brc" style="margin:0 0 8px"><summary>Brouillon de mail de correction (${br.n} facture(s)) · à relire, rien n'est envoyé</summary><textarea readonly rows="10" style="width:100%;box-sizing:border-box">${esc(br.texte)}</textarea><button class="btn" data-brc="${esc(nom)}">Copier le texte</button></details>`:'')(brouillonCorrection(nom,l))}
       <div class="wrap"><table><thead><tr><th>Reçue</th><th>Facture</th><th class="num">Montant HT</th><th>Contrôle</th><th>Bon à payer</th><th>Payé</th></tr></thead><tbody class="bapt">
       ${[...v,...o,...k].map(x=>`<tr data-f="${esc(x.f.fichier)}" style="cursor:pointer"><td class="nw">${fr((x.f.recu||'').slice(0,10))}</td><td>${esc(x.f.numero||x.f.fichier)}${x.f.date?`<span class="b2">du ${fr(x.f.date)}</span>`:''}</td>
         <td class="num"><b>${x.f.ht!=null?eur(x.f.ht):'?'}</b></td><td>${chipClasse(x.classe)} ${x.pb.map(p=>`<span class="chip warn">${esc(p)}</span>`).join(' ')}</td>
@@ -2501,6 +2539,7 @@ function bapVue(L,eq,P){
         <td><input type="checkbox" data-pay="${esc(x.f.fichier)}" title="Payé (virement fait)"></td></tr>`).join('')}</tbody></table></div></div>`}).join('')
     :`<p class="vide" style="padding:14px">${L.length?'Rien à payer pour ces critères : toutes les factures sont marquées payées.':'Aucune facture de sous-traitant lue pour l\'instant.'}</p>`;
   const BT={};S.forEach(([nom,l])=>BT[nom]=txt(nom,vl(l)));
+  document.querySelectorAll('#bap-corps [data-brc]').forEach(b=>b.onclick=e=>{e.stopPropagation();copier(b.parentNode.querySelector('textarea').value,b)});
   document.querySelectorAll('#bap-corps [data-bapc]').forEach(b=>b.onclick=e=>{e.stopPropagation();copier(BT[b.dataset.bapc],b)});
   document.querySelectorAll('#bap-corps [data-bapv]').forEach(b=>b.onclick=e=>{e.stopPropagation();(g[b.dataset.bapv]||[]).filter(x=>x.classe==='conforme').forEach(x=>BAP.set(x.f.fichier,true));setTimeout(facturesVue,200)});
   document.querySelectorAll('#bap-corps input[data-bap]').forEach(c=>{c.onclick=e=>e.stopPropagation();c.onchange=()=>{BAP.set(c.dataset.bap,c.checked);setTimeout(facturesVue,200)}});
@@ -3094,7 +3133,7 @@ function accueil(){const el=document.getElementById('acc');if(!el)return;
   const va=f=>{const g=f.go;
     if(f.titre==='Relances des bailleurs'){onglet('planning');setTimeout(()=>{const x=document.getElementById('relb');if(x)x.scrollIntoView({behavior:'smooth'})},50);return}
     if(g==='faire'||f.titre==='À suivre'){const d=document.getElementById('det');if(d)d.open=true;const x=document.getElementById(g==='faire'?'faire':'suivi');if(x)x.scrollIntoView({behavior:'smooth'});return}
-    if(g==='rel'){onglet('sst');svue='rel';svues();window.scrollTo(0,0);return}
+    if(g==='rel'){onglet('sst');svue='rel';svues();const sp=document.querySelector('#per-rl select');if(sp){sp.value='mp';sp.onchange()}window.scrollTo(0,0);return}
     if(g==='relf'){onglet('planning');actionsFact();const e=document.getElementById('frel');if(e){e.classList.remove('ferme');e.scrollIntoView({behavior:'smooth'})}return}
     if(g==='etat'){onglet('chiffres');cvue('rob');const er=document.getElementById('etatrobot');if(er){er._ouv=true;document.getElementById('etat-l').hidden=false;er.scrollIntoView()}return}
     if(g){pv=g;store.set('pv',g);if(g==='fact')store.set('ffact','toutes');onglet('planning');planning();window.scrollTo(0,0);telListe();return}
@@ -3214,9 +3253,11 @@ function journee0(){
   // 19/11 : rapport reçu mais commande pas « Terminée » dans Nexxio (contrôle de santé) : à terminer pour que le suivi soit juste
   const aTerm=P.filter(x=>(x.rapports||0)>0&&['Prise en compte','Planifiée','Planifié'].includes(x.statut)&&(x.restant||0)>0&&!FACT.get(x.n_nexxio));
   const relA=RELB.filter(r=>(r.jour||'')>=jr(60)&&!ENV.get(r.id));
-  const rel=[];if(+today.slice(8)<=10){const prem={};RAP.forEach(r=>{const k=r.par+'|'+r.n_nexxio;if(!prem[k]||r.date<prem[k].date)prem[k]=r});
-    const par={};Object.values(prem).filter(r=>(r.date||'').slice(0,7)===ymPrec).forEach(r=>{par[r.par]=(par[r.par]||0)+1});
-    Object.keys(par).sort((a,b)=>a.localeCompare(b,'fr')).forEach(n=>{if(!ENV.get('rel:'+ymPrec+':'+n))rel.push(`<li style="cursor:default"><label><input type="checkbox" data-env="${esc('rel:'+ymPrec+':'+n)}"> envoyé</label> <b>${esc(n)}</b> · ${par[n]} commande(s) de ${esc(nomMois(ymPrec))}</li>`)})}
+  // 30/11 (veille du premier rappel) : la plomberie d'Amar est facturée par Rabah Chafa (D.facture_via) : pas de relevé pour Amar,
+  // ses commandes sont dans celui de Rabah. Chaque ligne dit les prix qui manquent dans l'agenda, à remplir avant d'envoyer.
+  const rel=[];if(+today.slice(8)<=10){releveLignes.noms().forEach(n=>{if((D.facture_via||{})[n])return;
+    const L=releveLignes(n).filter(r=>(r.date||'').slice(0,7)===ymPrec),sp=L.filter(r=>releveLignes.prix(r.n_nexxio,n)==null).length;
+    if(L.length&&!ENV.get('rel:'+ymPrec+':'+n))rel.push(`<li style="cursor:default"><label><input type="checkbox" data-env="${esc('rel:'+ymPrec+':'+n)}"> envoyé</label> <b>${esc(n)}</b> · ${L.length} commande(s) de ${esc(nomMois(ymPrec))}${sp?` · <b>${sp} prix à mettre dans l'agenda</b>`:''}</li>`)})}
   const ET=[
     etape(aTerm.length,'À terminer dans Nexxio',`Un rapport est arrivé mais la commande n’est pas encore « Terminée » : à terminer dans Nexxio (le robot ne le fait jamais seul)`,aTerm.map(x=>li(x.n_nexxio,`${esc(x.commune||'')} · statut ${esc(x.statut)} · ${eur(x.restant)}${RAP.some(r=>r.n_nexxio===x.n_nexxio)?'':' · rapport de plus d’un an (hors de la liste lue)'} · <a href="https://rmsbatiment.app.nexxio.fr/main/item?order_number=${encodeURIComponent(x.n_nexxio)}" target="_blank" onclick="event.stopPropagation()">ouvrir dans Nexxio</a>`)),'',''),
     etape(impay.length,'Factures impayées en retard',`${e0(impay.reduce((t,f)=>t+(f.ht||0),0))} HT depuis plus de 60 jours : à relancer (texte à copier dans Planning)`,impay.slice(0,6).map(f=>`<li data-fiche="${esc(f.n_nexxio||'')}"><b>${esc(f.numero)}</b> ${esc(f.client||'')} · ${e0(f.ht)} · ${ageF(f)} j</li>`),'Voir les relances','relf'),
@@ -3224,7 +3265,7 @@ function journee0(){
     etape(suivA.length,'À suivre',`${suivA.filter(suivEchu).length} à regarder maintenant · les autres sont mises de côté avec leur raison`,suivA.map(o=>li(o.n,`${esc(String(o.txt||'').slice(0,80))}${o.d?' · le '+fr(o.d):''}`)),'',''),
     etape(propA.length,'Corrections à valider','Le robot propose une correction sur une commande déjà planifiée ou avec un sous-traitant : ouvrir la fiche et cliquer sur le bouton de la proposition',propA.map(n=>li(n,`${esc(PROPS[n].n_bc||'')} · ${esc(propDetail(PROPS[n]).slice(0,90))}`)),'',''),
     etape(relA.length,'Relances des bailleurs','Un bailleur a relancé une commande : répondre, puis cocher « traité » dans la section Relances des bailleurs, plus haut',relA.map(r=>li(r.n_nexxio||r.n_bc,`${esc(r.n_bc)} · ${esc(String(r.motif||'').slice(0,90))}`)),'',''),
-    etape(rel.length,'Relevés du mois à envoyer',`Début de mois : le relevé du mois de ${nomMois(ymPrec)} de chaque sous-traitant, pour qu'il établisse sa facture ; cocher « envoyé » une fois fait`,rel,'Voir les relevés','rel'),
+    etape(rel.length,'Relevés du mois à envoyer',`Début de mois : le relevé du mois ${/^[aeiouyàâéèêîïôûh]/i.test(nomMois(ymPrec))?'d’':'de '}${nomMois(ymPrec)} de chaque sous-traitant, pour qu'il établisse sa facture ; cocher « envoyé » une fois fait`,rel,'Voir les relevés','rel'),
     etape(PLN.length+enCrea.length,'Commandes à planifier',`${occ.length} locataire(s) à appeler · ${vac.length} logement(s) vacant(s), clés à récupérer${enCrea.length?` · ${enCrea.length} encore à prendre en compte`:''}`,l1,'Voir À planifier','aplan'),
     etape(l2.length,'Rapports à envoyer au bailleur','Arrivés depuis la veille : cocher « envoyé » une fois transmis (Extranet ou mail)',l2,'Voir les rapports','fact'),
     etape(aF.length,'Factures à faire',`${nouv.length} nouveau(x) rapport(s) · ${pretes.length} prête(s) à facturer (facture du sous-traitant reçue)${pretes.length?' pour '+e0(pretes.reduce((s,x)=>s+(x.restant||0),0))+' HT':''} · ${e0(aF.reduce((s,x)=>s+(x.restant||0),0))} HT en tout`,l3,'Voir À facturer','fact'),
@@ -3236,7 +3277,7 @@ function journee0(){
   const NV=[0,0,0];FOC.forEach(f=>NV[f.v]+=f.n);
   const NOMV=['À traiter maintenant','Du jour','De fond'];
   const ICN={'BC bloqués':'alert','Alertes du robot et des données':'alert','À terminer dans Nexxio':'check','Corrections à valider':'tool','Relances des bailleurs':'bell','Relances':'clock','Commandes à planifier':'calendar','Rapports à envoyer au bailleur':'file','Factures à faire':'receipt','À suivre':'pin','Relevés du mois à envoyer':'file','Factures impayées en retard':'receipt','Terminées, pas encore facturées':'receipt'};
-  const FRows=[...FOC].sort((a,b)=>a.v-b.v).slice(0,6).map(f=>`<div class="jrow niv${f.v}"><div class="jh"><span class="jt ic ic-${ICN[f.titre]||'check'}">${f.titre}</span><span class="jn">${f.n}</span>${f.bouton?`<button class="btn" data-go="${f.go}">${f.bouton}</button>`:''}</div>${f.liste.length?`<ul class="jul">${f.liste[0]}</ul>`:''}</div>`).join('');
+  const FRows=[...FOC].sort((a,b)=>a.v-b.v||(b.go==='rel')-(a.go==='rel')).slice(0,6).map(f=>`<div class="jrow niv${f.v}"><div class="jh"><span class="jt ic ic-${ICN[f.titre]||'check'}">${f.titre}</span><span class="jn">${f.n}</span>${f.bouton?`<button class="btn" data-go="${f.go}">${f.bouton}</button>`:''}</div>${f.liste.length?`<ul class="jul">${f.liste[0]}</ul>`:''}</div>`).join('');
   const VFocus=`<div class="jcards">${NV.map((n,k)=>`<div class="jc niv${k}"><b>${n}</b><span>${NOMV[k]}</span></div>`).join('')}</div>${FRows}${FOC.length>6?`<p class="tag" style="padding:6px 18px 0">et ${FOC.length-6} autre(s) étape(s) dans le détail</p>`:''}`;
   document.getElementById('journee').innerHTML=`<h2><span>Ma journée</span><span class="tag">depuis ${nomJ} ${fr(debut)}</span><button class="btn" id="jmode">${JM==='epure'?'Voir le détail':'Vue épurée'}</button></h2>
     ${JM==='epure'?VFocus:`${RES.length?`<p class="jres"><b>Aujourd’hui</b> : ${RES.join(' · ')}</p>`:''}${ET.map(x=>x.h).join('')}`}`;
@@ -3264,7 +3305,7 @@ function journee0(){
   J0.querySelectorAll('[data-env]').forEach(c=>c.onchange=()=>{const k=c.dataset.env,v=c.checked;ENV.set(k,v);setTimeout(journee,250);toast(v?'Marqué envoyé':'Décoché',()=>{ENV.set(k,!v);setTimeout(journee,50)})});
   J0.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const g=b.dataset.go;
     if(g==='faire'){document.getElementById('faire').scrollIntoView({behavior:'smooth'});return}
-    if(g==='rel'){onglet('sst');svue='rel';svues();window.scrollTo(0,0);return}
+    if(g==='rel'){onglet('sst');svue='rel';svues();const sp=document.querySelector('#per-rl select');if(sp){sp.value='mp';sp.onchange()}window.scrollTo(0,0);return}
     if(g==='relf'){onglet('planning');actionsFact();const e=document.getElementById('frel');if(e){e.classList.remove('ferme');e.scrollIntoView({behavior:'smooth'})}return}
     if(g==='etat'){onglet('chiffres');cvue('rob');const er=document.getElementById('etatrobot');er._ouv=true;document.getElementById('etat-l').hidden=false;er.scrollIntoView();return}
     pv=g;store.set('pv',g);if(g==='fact')store.set('ffact','toutes');onglet('planning');planning();window.scrollTo(0,0);telListe()});
