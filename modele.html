@@ -2400,6 +2400,7 @@ const REMPL=new Map();
 function remplacee(g){if(!REMPL.has(g)){const c=cmdsF(g).map(x=>x[0]),s=facSst(g);
   REMPL.set(g,c.length>=3&&FAC.find(h=>h!==g&&(h.recu||'')>(g.recu||'')&&new Date(h.recu)-new Date(g.recu)<45*864e5&&facSst(h)===s&&c.filter(n=>cmdsF(h).some(([m])=>m===n)).length>=0.7*c.length)||null)}
   return PAY.get(g.fichier)?null:REMPL.get(g)}
+const surete=(via,f)=>f.lu_par_ia?'facture scannée lue par l’IA':via==='adresse'?'adresse seule':/IA/.test(String(via))?'IA seule':'';
 function controleFacture(f){
   const nom=facSst(f), lignes=cmdsF(f).map(([n,via])=>{const x=NX[n]||{},s=(D.sst||[]).find(y=>y.n_nexxio===n)||{};
     const prix=nom?prixEq(n,nom):(D.couts||{})[n], mf=(f.montants||{})[n];const rap=(RAP_N[n]||[]).filter(r=>!nom||eqDe(r.par)===nom).map(r=>r.date).sort()[0]||'';
@@ -2426,7 +2427,11 @@ function controleFacture(f){
   if(sr)pb.push(sr+' sans rapport');if(dbl)pb.push(dbl+' déjà facturée(s)');if(sp)pb.push(sp+' sans prix agenda');if(ecart&&Math.abs(ecart)>=1&&!sp&&!lgE)pb.push('écart '+eur(ecart));
   // 19/11 (chantier « facturation des sous-traitants ») : une classe par facture, pour le bon à payer : conforme / écart de prix /
   // rapport manquant / autre à vérifier (illisible, aucune commande, prix absent de l'agenda, déjà facturée...)
-  const classe=!pb.length?'conforme':pb.some(p=>/déjà facturée|^écart|autre prix|lignes non reconnues/.test(p))?'ecart':pb.some(p=>/sans rapport/.test(p))?'rapport':'autre';   // 22/11 : une commande déjà facturée (4938 de Rabah Chafa) est un écart, pas un simple rapport manquant
+  // 01/12 (J, fiabilisation) : somme des lignes au-dessus du total, ou commande rattachée par l'adresse ou l'IA seule (ou facture
+  // scannée lue par l'IA) : jamais dans le bon à payer automatique
+  if(horsL<=-1)pb.push(eur(-horsL)+' de lignes au-dessus du total');
+  const faibles=lignes.filter(l=>surete(l.via,f)).length;if(faibles)pb.push(faibles+' rattachement(s) à vérifier ('+[...new Set(lignes.map(l=>surete(l.via,f)).filter(Boolean))].join(', ')+')');
+  const classe=!pb.length?'conforme':pb.some(p=>/déjà facturée|^écart|autre prix|lignes non reconnues|au-dessus du total/.test(p))?'ecart':pb.some(p=>/sans rapport/.test(p))?'rapport':'autre';   // 22/11 : une commande déjà facturée (4938 de Rabah Chafa) est un écart, pas un simple rapport manquant
   return {nom,lignes,ag,ecart,pb,classe}}
 const CLASSE={conforme:['ok','Conforme'],ecart:['bad','Écart'],rapport:['warn','Rapport manquant'],autre:['warn','À vérifier']};
 const chipClasse=c=>`<span class="chip ${CLASSE[c][0]}">${CLASSE[c][1]}</span>`;
@@ -2452,7 +2457,7 @@ function facturesVue(){
   const x=L.find(y=>y.f.fichier===FSEL);document.getElementById('fc-det').hidden=!x;
   if(x){document.getElementById('fc-dtitre').textContent='Facture '+(x.f.numero||x.f.fichier)+(x.nom?' · '+x.nom:'');
     document.getElementById('fc-dtag').textContent=(x.f.ht!=null?eur(x.f.ht)+' HT':'')+(x.f.ttc!=null?' · '+eur(x.f.ttc)+' TTC':'');
-    document.getElementById('tfcd').innerHTML=x.lignes.length?x.lignes.map(l=>`<tr><td><b>${esc(l.n)}</b></td><td>${esc(l.via)}</td><td>${esc(l.adresse)}</td><td class="nw">${l.rap?fr(l.rap):'<span class="chip warn">aucun</span>'}</td><td>${esc(l.statut)}</td><td class="num">${l.mf!=null?eur(l.mf):''}</td>
+    document.getElementById('tfcd').innerHTML=x.lignes.length?x.lignes.map(l=>`<tr><td><b>${esc(l.n)}</b></td><td>${esc(l.via)} ${surete(l.via,x.f)?`<span class="chip warn">à vérifier : ${esc(surete(l.via,x.f))}</span>`:'<span class="chip ok">sûr</span>'}</td><td>${esc(l.adresse)}</td><td class="nw">${l.rap?fr(l.rap):'<span class="chip warn">aucun</span>'}</td><td>${esc(l.statut)}</td><td class="num">${l.mf!=null?eur(l.mf):''}</td>
       <td class="num">${l.prix!=null?eur(l.prix):'<span class="chip warn">à mettre</span>'}</td><td>${l.rq.map(esc).join(', ')}</td></tr>`).join(''):'<tr><td colspan="8" class="vide">Aucune commande reconnue dans cette facture'+(x.f.sans_pdf?' (facture en lien dans le mail : seul le total est connu)':'')+' : à vérifier à la main.</td></tr>'}
   store.set('fc',{eq:se.value,et});
   bapVue(L,eq,P);rapprochementVue(L,eq,P);
