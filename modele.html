@@ -2991,7 +2991,7 @@ const propQuoi=q=>(Array.isArray(q)?q:[q]).filter(Boolean).map(x=>{if(/^acces:/.
 function propDetail(p){if(p.detail)return p.detail;const v=p.valeurs||{};   // 17/11 : à défaut de texte, dit les lignes proposées (quantités, ajouts)
   return [...Object.entries(v.quantites||{}).map(([c,q])=>'Ligne '+c+' : quantité '+q),...(v.ajouts||[]).map(c=>'Ajouter la ligne '+c)].join(' · ')}
 const propTs=n=>+(()=>{try{return localStorage.getItem('ts:prop:'+n)}catch(e){return 0}})()||0;
-function accesBloc(n){const a=(D.acces||{})[n];if(!a||!a.bc)return '';   // 01/12 : accès du BC à côté de ce que montre Nexxio au technicien
+function accesBloc(n){const a=(D.acces||{})[n];if(!a||a.faite||!a.bc)return '';   // 01/12 : accès du BC à côté de ce que montre Nexxio au technicien
   const etat=a.ecart?`<span class="chip bad">Écart</span> ${esc(a.ecart)}`:a.erreur?`<span class="chip warn">Non lu</span>`:'<span class="chip ok">Conforme</span>';
   return `<div class="s" id="accesb"><h4>Accès au logement</h4><div>BC : <b>${esc(a.bc)}</b></div><div>Nexxio : <b>${esc(a.nexxio||'rien')}</b></div>
     ${a.occupant_bc?`<div>Occupant (BC) : <b>${esc(a.occupant_bc)}</b>${a.occupant_bc==='occupé'?(a.tel_bc?', téléphone sur le BC':', pas de téléphone sur le BC'):''}${a.occupant_ecart?` <span class="chip warn">À vérifier</span> ${esc(a.occupant_ecart)}`:''}</div>`:''}
