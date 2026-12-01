@@ -2037,7 +2037,9 @@ const planDem=n=>{try{const v=NOTE.get('plan:'+n);return v?JSON.parse(v):null}ca
 function planEtat(n){const d=planDem(n), a=(D.actions||{})['plan:'+n], ts=+(()=>{try{return localStorage.getItem('ts:plan:'+n)}catch(e){return 0}})()||0;
   const res=a&&(!d||a.ts>=ts)?a:null;
   if(d&&!res)return `<span class="chip info">Demande envoyée</span> RDV le ${fr(d.d)} à ${esc(d.h)} (${ANN[d.a]||''})${d.sst?' · '+esc(d.sst):''}${d.sms?' · SMS au locataire':''}${d.mail?' · mail au gestionnaire':''}<span class="b2">Le robot la fait à son prochain passage (toutes les 10 minutes), puis le résultat s'affiche ici. <a href="#" id="pf-annuler">Annuler la demande</a></span>`;
-  if(res)return `<span class="chip ${res.etat==='ok'?'ok':'bad'}">${res.etat==='ok'?'Fait par le robot':'Non fait'+((+res.echecs||1)>1?' · '+res.echecs+' fois de suite':'')}</span> <span title="${esc(res.message)}">${esc(res.etat==='ok'?res.message:clairErr(res.message))}</span><span class="b2">le ${fr((res.quand||'').slice(0,10))} à ${esc((res.quand||'').slice(11,16))}${res.par?' · demandé par '+esc(res.par):''}</span>`;
+  if(res)return `<span class="chip ${res.etat==='ok'?'ok':'bad'}">${res.etat==='ok'?'Fait par le robot':'Non fait'+((+res.echecs||1)>1?' · '+res.echecs+' fois de suite':'')}</span> <span title="${esc(res.message)}">${esc(res.etat==='ok'?res.message:clairErr(res.message))}</span><span class="b2">le ${fr((res.quand||'').slice(0,10))} à ${esc((res.quand||'').slice(11,16))}${res.par?' · demandé par '+esc(res.par):''}</span>`
+    +(res.etat==='ok'&&res.attention?'<span class="b2"><span class="chip warn">À vérifier</span> la planification est faite, mais la relecture montre un écart (voir ci-dessus) : vérifie dans Nexxio (recliquer à l’identique ne refait rien).</span>':'')
+    +(res.etat!=='ok'&&res.faire?`<span class="b2"><b>À faire :</b> ${esc(res.faire)}</span>`:'');
   return ''}
 /* 17/11 (chantier « Préparation de la facturation client ») : pour une commande « rapport reçu, à facturer », la fiche montre les lignes
    du BC (code, libellé, quantité, unité, prix unitaire, montant), le total HT, l'écart avec le restant à facturer de Nexxio et un bouton
@@ -2064,12 +2066,16 @@ function planControle(n,f){
   const g=(D.logements||{})[n], ok=[], att=[];
   const a=(D.actions||{})['plan:'+n];
   if(a&&a.etat==='erreur')att.push(`dernier essai non fait${(+a.echecs||1)>1?' ('+a.echecs+' échecs de suite)':''} : ${clairErr(a.message)}`);
-  if(!g)att.push('BC non lu : téléphone du locataire inconnu ici');
-  else if(g.vacant){if(f.sms)att.push('logement vacant : pas de SMS au locataire')}
+  // 01/12 : la fiche Nexxio dit aussi si l'occupant a un portable (« oui / non / sans ligne », jamais le numéro)
+  const nx=((D.sst||[]).find(x=>x.n_nexxio===n)||{}).occ_tel||'', nxNon=nx==='non'||nx==='sans ligne';
+  if(g&&g.vacant){if(f.sms)att.push('logement vacant : pas de SMS au locataire')}
+  else if(nx==='oui'){if(f.sms)ok.push('portable de l\'occupant présent dans Nexxio')}
+  else if(!g){if(!f.sms){}else if(nxNon)att.push('aucun portable de l\'occupant dans Nexxio, et BC non lu : le RDV sera posé sans SMS (ajoute le numéro dans Nexxio pour l\'envoyer)');
+    else att.push('BC non lu : téléphone du locataire inconnu ici')}
   else{const nums=(g.tels||[]).map(t=>String(t).replace(/\D/g,'').replace(/^33(?=\d{9}$)/,'0')).filter(t=>/^0[1-9]\d{8}$/.test(t));
     const mob=nums.some(t=>/^0[67]/.test(t));
     if(f.sms&&!mob)att.push(`il manque un portable du locataire sur le BC (${nums.length?'fixe seulement':'aucun téléphone'}) : le RDV sera posé sans SMS`);
-    else if(f.sms)ok.push('portable du locataire présent sur le BC')}
+    else if(f.sms)ok.push(nxNon?'portable absent de Nexxio mais présent sur le BC : le robot le pose au clic':'portable du locataire présent sur le BC')}
   const noms=f.noms.map(x=>x.toLowerCase());
   if(!f.sst)att.push('aucun sous-traitant saisi : aucun ne sera ajouté, et pas d\'événement dans un agenda');
   else if(!noms.includes(f.sst.toLowerCase()))att.push(`sous-traitant « ${f.sst} » absent de la liste de Nexxio : à choisir dans la liste, sinon rien n'est planifié`);
@@ -2077,6 +2083,13 @@ function planControle(n,f){
   if(f.d&&f.d<today)att.push('la date est passée');
   ok.push('« Fin des prestations » : remplie par le robot à la date du RDV si Nexxio l\'exige');
   return {ok,att}}
+function planBloque(n,f){
+  const a=(D.actions||{})['plan:'+n];if(!a||a.etat!=='erreur'||f.fait)return '';
+  const d=a.demande||{}, meme=k=>String(f[k]||'').toLowerCase()===String(d[k]||'').toLowerCase();
+  if(a.cause==='nexxio')return 'à vérifier ou corriger dans Nexxio d\'abord';
+  if(a.cause==='sst'&&meme('sst'))return 'même sous-traitant que l\'essai refusé';
+  if(a.cause==='date'&&meme('d')&&meme('h')&&meme('a'))return 'même date et même heure que l\'essai refusé';
+  return ''}
 function planControleHtml(c){return c.att.map(x=>`<span class="b2"><span class="chip warn">Attention</span> ${esc(x)}</span>`).join('')
   +`<span class="b2">${c.att.length?'':'<span class="chip ok">Prêt</span> '}${esc(c.ok.join(' · '))}</span>`}
 function planifBloc(n,pl,s){const st=(pl&&pl.statut)||'';
@@ -2092,12 +2105,17 @@ function planifBloc(n,pl,s){const st=(pl&&pl.statut)||'';
       <label>Sous-traitant<input id="pf-s" list="pf-l" value="${esc(act[0]||'')}" placeholder="${act.length?'':'nom comme dans Nexxio'}"><datalist id="pf-l">${noms.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></label></div>
     <div class="pf"><label class="ck"><input type="checkbox" id="pf-sms" ${occ?'checked':''}> SMS de confirmation au locataire${occ?'':' (logement vacant ou locataire non lu)'}</label>
       <label class="ck"><input type="checkbox" id="pf-mail"> Mail de confirmation au gestionnaire</label>
-      <button class="btn prim" id="pf-go">${re?'Re-planifier':'Planifier'}</button></div>
+      <button class="btn prim" id="pf-go">${((D.actions||{})['plan:'+n]||{}).etat==='erreur'?'Réessayer':re?'Re-planifier':'Planifier'}</button></div>
+    <div id="pf-bloc" hidden style="margin-top:8px"><span class="chip warn">Réessayer en attente</span> <span id="pf-pourquoi"></span>
+      <label class="ck"><input type="checkbox" id="pf-fait"> C'est corrigé, je réessaie</label></div>
     <div id="pf-ctl" style="margin-top:8px"></div><div id="pf-etat" style="margin-top:8px">${planEtat(n)}</div></div>`}
 function lierPlanif(n){const go=document.getElementById('pf-go');if(!go)return;const et=document.getElementById('pf-etat');
   const lireForm=()=>({d:document.getElementById('pf-d').value,sst:document.getElementById('pf-s').value.trim(),sms:document.getElementById('pf-sms').checked,
     noms:[...document.querySelectorAll('#pf-l option')].map(o=>o.value)});
-  const controle=()=>planControle(n,lireForm()), montre=()=>{const z=document.getElementById('pf-ctl');if(z)z.innerHTML=planControleHtml(controle())};
+  const bloque=()=>{const v=i=>document.getElementById(i), r=planBloque(n,{...lireForm(),h:v('pf-h').value,a:v('pf-a').value}), coche=v('pf-fait').checked;
+    v('pf-bloc').hidden=!r;v('pf-pourquoi').textContent=r?r+'.':'';go.disabled=!!r&&!coche};
+  const controle=()=>planControle(n,lireForm()), montre=()=>{const z=document.getElementById('pf-ctl');if(z)z.innerHTML=planControleHtml(controle());bloque()};
+  ['pf-h','pf-a','pf-fait'].forEach(i=>{const e=document.getElementById(i);e.addEventListener('input',bloque);e.addEventListener('change',bloque)});
   ['pf-d','pf-s','pf-sms'].forEach(i=>{const e=document.getElementById(i);e.addEventListener('input',montre);e.addEventListener('change',montre)});montre();
   const lierAnnul=()=>{const a=document.getElementById('pf-annuler');if(a)a.onclick=e=>{e.preventDefault();NOTE.set('plan:'+n,'');et.innerHTML=planEtat(n)||'Demande annulée.'}};lierAnnul();
   go.onclick=async()=>{const d=document.getElementById('pf-d').value,h=document.getElementById('pf-h').value;
