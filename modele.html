@@ -1654,6 +1654,7 @@ function extranetLignes(){
     else if(S0.startsWith('livr')){k='att';a='Livrée : attente de la réception par Alliade';c=''}
     else if(rap){k='liv';a='Rapport reçu le '+fr(rap)+' : à livrer sur l\'Extranet';c='warn'}
     else if(!n){k='pb';a='Pas trouvée dans Nexxio';c='bad'}
+    else if(e.rdv_erreur){k='pb';a=e.rdv_erreur;c='bad'}   // 01/12 : RDV que le robot n'a pas pu saisir
     else if(e.rdv_ecart){k='pb';a=e.rdv_ecart;c='bad'}   // 25/11 : RDV Extranet différent de Nexxio (jamais changé seul)
     else if(rdvN&&!rdvExt){k='rdv';a='RDV du '+fr(rdvN)+' à saisir sur l\'Extranet';c='info'}
     else if(!rdvN&&!rdvExt){k='rdv';a='RDV à prendre';c='warn'}
@@ -1727,14 +1728,18 @@ function devisVue(){
   const cherche=x=>!q||Object.values(x).join(' ').toLowerCase().includes(q);
   const trouve=d=>{const r=(d.refs||[]).map(NRM).filter(x=>x.length>=5);if(!r.length)return null;
     return DV.find(x=>{const h=NRM([x.n_bc,x.libelle,x.n_devis].join(' '));return r.some(z=>h.includes(z))})||null};
-  DM.forEach(d=>{d._dv=(d.devis_nexxio&&(DV.find(x=>x.n_nexxio===d.devis_nexxio)||{n_nexxio:d.devis_nexxio,statut:'devis Nexxio'}))||trouve(d);d._ok=!!d._dv||!!d.traite||DEV.get(d.recu+d.sujet)});
+  // 01/12 : un devis signé n'a de suite que si son devis Nexxio a avancé (ni « En création » ni « À valider client »)
+  DM.forEach(d=>{d._dv=(d.devis_nexxio&&(DV.find(x=>x.n_nexxio===d.devis_nexxio)||{n_nexxio:d.devis_nexxio,statut:((D.planning||[]).find(p=>p.n_nexxio===d.devis_nexxio)||{}).statut||'devis Nexxio'}))||trouve(d);
+    const avance=!!d._dv&&!/^(En création|À valider client|devis Nexxio)$/.test(d._dv.statut||'');
+    d._ok=!!d.traite||!!DEV.get(d.recu+d.sujet)||(d.genre==='acceptation'?avance:!!d._dv)});
+  const signes=DM.filter(d=>d.genre==='acceptation'&&!d._ok);
   const aTraiter=DM.filter(d=>!d._ok&&d.genre!=='acceptation'), prep=DV.filter(x=>x.statut==='En création'),
     env=DV.filter(x=>x.statut==='À valider client'), acc=DV.filter(x=>/^Accept/.test(x.statut||''));
   const tot=r=>e0(r.reduce((s,x)=>s+(x.ht||0),0));
   const jours=d=>Math.max(0,Math.round((new Date(today)-new Date(d.recu.slice(0,10)))/864e5));
   const tb=(v,t,s,c,k)=>`<button class="kpi ${dv===k?'on':''} ${v===0?'zero':''}" style="--c:${c}" data-v="${k}"><span class="l">${t}</span><b>${v}</b><small>${s}</small></button>`;
   document.getElementById('dtiles').innerHTML=[
-    tb(aTraiter.length,'Demandes à traiter',aTraiter.filter(d=>jours(d)>7).length+' en attente depuis plus de 7 jours','var(--rouge)','dem'),
+    tb(aTraiter.length,'Demandes à traiter',aTraiter.filter(d=>jours(d)>7).length+' en attente depuis plus de 7 jours'+(signes.length?' · '+signes.length+' signé(s) sans suite':''),'var(--rouge)','dem'),
     tb(prep.length,'En préparation',tot(prep)+' HT, pas encore envoyés','var(--orange)','prep'),
     tb(env.length,'Envoyés, en attente',tot(env)+' HT à valider par le client','var(--accent)','env'),
     tb(acc.length,'Acceptés',tot(acc)+' HT','var(--vert)','acc')].join('');
@@ -1744,13 +1749,18 @@ function devisVue(){
   const nb=document.getElementById('nb-dev');nb.hidden=!aTraiter.length;nb.textContent=aTraiter.length;nb.style.background='var(--orange)';
   const lu=D.suivi_genere?new Date(D.suivi_genere):null;
   document.getElementById('dsuivi').textContent=(lu?`Devis lus dans Nexxio le ${lu.toLocaleDateString('fr-FR')} à ${lu.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}. `:'')+`Demandes lues dans les mails depuis le ${DM.length?fr(DM[DM.length-1].recu.slice(0,10)):'prochain passage du robot'}.`;
-  const dm=DM.filter(d=>d.genre!=='acceptation'&&(voir||!d._ok)&&cherche(d));
-  document.getElementById('ndem').textContent=aTraiter.length?aTraiter.length+' demande(s)':'';
-  document.getElementById('tdem').innerHTML=dm.length?dm.map(d=>{const j=jours(d);return `<tr class="${d._ok?'traite':''}"><td class="nw">${jm(d.recu.slice(0,10))}<span class="b2">${esc(d.recu.slice(11,16))} · ${esc(String(d.boite||'').replace(/@[\w.-]+/g,'@'))}</span></td>
+  const dm=DM.filter(d=>(voir||!d._ok)&&cherche(d));
+  document.getElementById('ndem').textContent=[aTraiter.length?aTraiter.length+' demande(s)':'',signes.length?signes.length+' devis signé(s) sans suite':''].filter(Boolean).join(' · ');
+  const GR=[['Devis signés ou acceptés par le bailleur, sans suite vue dans Nexxio',d=>!d._ok&&d.genre==='acceptation'],
+    ['Sans devis Nexxio, reçues il y a 30 jours ou moins',d=>!d._ok&&d.genre!=='acceptation'&&jours(d)<=30],
+    ['Sans devis Nexxio depuis plus de 30 jours',d=>!d._ok&&d.genre!=='acceptation'&&jours(d)>30],
+    ['Déjà traitées',d=>!!d._ok]];
+  const rangee=d=>{const j=jours(d);return `<tr class="${d._ok?'traite':''}"><td class="nw">${jm(d.recu.slice(0,10))}<span class="b2">${esc(d.recu.slice(11,16))} · ${esc(String(d.boite||'').replace(/@[\w.-]+/g,'@'))}</span></td>
     <td>${bai(d.bailleur)||esc(d.expediteur)}</td><td class="motif"><div class="c"><b>${esc(d.sujet||'(sans objet)')}</b>${(d.mails||[]).length>1?` <span class="chip warn">${d.mails.length-1} relance${d.mails.length>2?'s':''}, dernière le ${jm(d.dernier.slice(0,10))}</span>`:''}<br>${esc(d.extrait)}</div></td>
-    <td class="nw">${(d.refs||[]).map(esc).join('<br>')}</td><td>${d._dv?`<b>${esc(d._dv.n_nexxio)}</b>${d._dv.n_devis?' · '+esc(d._dv.n_devis):''}<span class="b2">${esc(d._dv.statut)}</span>`:d.traite?`<span class="b2" style="margin:0">${esc(d.traite)}</span>`:'<span class="tag">aucun</span>'}${d.note?`<span class="b2">${esc(d.note)}</span>`:''}</td>
+    <td class="nw">${(d.refs||[]).map(esc).join('<br>')||'<span class="tag">sans référence</span>'}</td><td>${d._dv?`<b>${esc(d._dv.n_nexxio)}</b>${d._dv.n_devis?' · '+esc(d._dv.n_devis):''}<span class="b2">${esc(d._dv.statut)}</span>`:d.traite?`<span class="b2" style="margin:0">${esc(d.traite)}</span>`:'<span class="tag">aucun</span>'}${d.note?`<span class="b2">${esc(d.note)}</span>`:''}</td>
     <td class="num">${d._ok?'':`<span class="chip ${j>7?'bad':j>3?'warn':''}">${j} j</span>`}</td>
-    <td>${d._dv||d.traite?'':`<input type="checkbox" data-dev="${esc(d.recu+d.sujet)}" ${DEV.get(d.recu+d.sujet)?'checked':''} title="Marquer traité (mémorisé sur ce PC)">`}</td></tr>`}).join('')
+    <td>${d.traite||(d._dv&&d.genre!=='acceptation')?'':`<input type="checkbox" data-dev="${esc(d.recu+d.sujet)}" ${DEV.get(d.recu+d.sujet)?'checked':''} title="Marquer traité (mémorisé sur ce PC)">`}</td></tr>`};
+  document.getElementById('tdem').innerHTML=dm.length?GR.map(([titre,f])=>{const l=dm.filter(f);return l.length?`<tr class="grp"><td colspan="7"><b>${titre} : ${l.length}</b></td></tr>`+l.map(rangee).join(''):''}).join('')
     :'<tr><td colspan="7" class="vide">'+(DM.length?'Toutes les demandes ont un devis.':'Aucune demande notée pour l\'instant : le robot les relève dans les mails à chaque passage, et relit 45 jours chaque soir.')+'</td></tr>';
   const ligne=(x,der)=>`<tr><td><b>${esc(x.n_nexxio)}</b></td><td class="nw">${esc(x.n_devis)}${x.type&&x.type!=='Devis'?`<span class="b2">${esc(x.type)}</span>`:''}</td><td>${bai(x.client)}</td><td class="motif"><div class="c">${esc(x.libelle||x.n_bc)}</div></td><td>${esc(x.commune)}</td><td>${der(x)}</td><td class="num">${eur(x.ht)}</td></tr>`;
   const pil=x=>esc((x.pilote||'').split(' ')[0]);
