@@ -1942,9 +1942,22 @@ function frise(n,s,b,pl){const F=(D.fnx||[]).filter(f=>f.n_nexxio===n&&f.type===
 // avec ses outils de lecture, répond (D.manager.blocages). 19/11 (J : « quand je demande une chose au manager il la fait », robot eb919a0 et 639e342) :
 // le texte de J sur CE BC est exécuté par le robot au passage suivant (valider, supprimer, annuler, ressaisir, gestionnaire, libellé, vacant,
 // pilote, planifier, commentaire interne, classer le BC, bon devis, PDF, contrôle IA) ; résultat lu dans actions_tableau.json « dem:<n° BC> ». Un BC non saisi n'a pas de fiche : ficheBC ouvre une petite fiche à part.
-const DEM_TXT='Si ta demande est claire et ne concerne que CE BC, le robot l’exécute au prochain passage (quelques minutes) ; un BC rouge pour un prix, un marché ou une lecture reste bloqué, et le résultat s’affiche ici : valider ou accepter, supprimer, annuler, ressaisir, changer le gestionnaire, le libellé, le logement vacant ou le pilote, planifier, ajouter un commentaire interne, classer le BC (doublon, pas pour RMS, traité), donner le bon devis, relire le PDF ou refaire le contrôle IA.';
+const DEM_TXT='Écris avec tes mots. Si ta demande est claire et ne concerne que CE BC, le robot l’exécute au prochain passage (quelques minutes) ; un BC rouge pour un prix, un marché ou une lecture reste bloqué, et le résultat s’affiche ici avec ce qu’il a compris : valider ou accepter, supprimer, annuler, ressaisir, changer le gestionnaire, le libellé, le logement vacant ou le pilote, planifier, ajouter un commentaire interne, classer le BC (doublon, pas pour RMS, traité), donner le bon devis, relire le PDF, refaire le contrôle IA ou envoyer au renfort IA. Pour supprimer, annuler ou ressaisir, il n’agit directement que sur un ordre court (« supprime cette commande », « annule-la ») ; sinon il te demandera de confirmer.';
+// J le 01/12 : retrait compris sans le mot écrit (« vire-la ») : bouton « Confirmer » ; le clic écrit « mgr:conf:<n° BC> » =
+// {q, dem (heure de la demande), geste, n, par} : un clic = ce geste sur cette commande (robot.demandes_de_j, 48 h au plus)
+const CONF_V={supprimer:'Supprimer',annuler:'Annuler',ressaisir:'Supprimer et ressaisir'};
+function confBouton(nbc,a){const c=a.confirmer||{};if(a.etat!=='à confirmer'||!CONF_V[c.geste])return '';
+  let v=null;try{v=JSON.parse(NOTE.get('mgr:conf:'+nbc)||'null')}catch(e){}
+  if(v&&+v.dem===+a.ts)return '<div style="margin-top:6px"><span class="chip info">Confirmation envoyée</span> <span class="tag">le robot le fait à son prochain passage</span></div>';
+  return `<div style="margin-top:6px"><button class="btn prim" data-conf="${esc(nbc)}">Confirmer : ${CONF_V[c.geste].toLowerCase()} la commande ${esc(c.n)}</button></div>`}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-conf]');if(!b)return;e.stopPropagation();const nbc=b.dataset.conf,a=(D.actions||{})['dem:'+nbc]||{},c=a.confirmer||{},z=b.parentElement;
+  if(!CONF_V[c.geste])return;
+  const part=await coEtat().catch(()=>'off');
+  if(part!=='on'){z.innerHTML='<span class="chip bad">Non envoyée</span> <span class="tag">le partage des coches n\'est pas actif sur ce PC : le robot ne la verrait pas</span>';return}
+  if(!confirm(CONF_V[c.geste].toUpperCase()+' la commande '+c.n+' (BC '+nbc+') dans Nexxio ?\n\nTa phrase : « '+c.txt+' »\n\nTon clic vaut accord pour cette commande seulement.'))return;
+  NOTE.set('mgr:conf:'+nbc,JSON.stringify({q:Date.now(),dem:a.ts,geste:c.geste,n:c.n,par:WEB?webQui():''}));z.innerHTML='<span class="chip info">Confirmation envoyée</span> <span class="tag">le robot le fait à son prochain passage</span>'});
 function demEtat(nbc){const a=(D.actions||{})['dem:'+nbc];if(!a)return '';const nf=/(non fait|rien fait|n[’']a pas|aucune commande|impossible|refus|bloqu)/i.test(a.message||''),ok=/^(ok|fait|faite)/i.test(a.etat||'')&&!nf,ko=/(echec|échec|refus|erreur|non)/i.test(a.etat||'')||nf;   // le robot met parfois etat=ok avec un message « non fait » : pas de pastille verte alors
-  return `<div style="margin-top:6px"><span class="chip ${ok?'ok':ko?'bad':'info'}">${esc(a.etat||'')}</span> ${esc(a.message||'')}${a.ordre?` <span class="tag">ordre : ${esc(a.ordre)}</span>`:''}${a.par?` <span class="tag">demandé par ${esc(a.par)}</span>`:''}</div>`}
+  return `<div style="margin-top:6px"><span class="chip ${a.etat==='à confirmer'?'warn':ok?'ok':ko?'bad':'info'}">${esc(a.etat||'')}</span> ${esc(a.message||'')}${a.ordre?` <span class="tag">ordre : ${esc(a.ordre)}</span>`:''}${a.par?` <span class="tag">demandé par ${esc(a.par)}</span>`:''}${confBouton(nbc,a)}</div>`}
 // 23/11 : diagnostic IA d'un BC rouge : la cause en une phrase ; s'il y a une question, un bouton par réponse (un clic = cette décision, coche diag:<n° BC>
 // {i,label,par}) ; après le clic « Ta décision : … » puis l'état de l'atelier. Le robot (reponses_diagnostics) note la réponse et lance l'atelier sur ce BC.
 function diagBloc(nbc){const d=(D.diagnostics||{})[nbc];if(!d||!d.cause)return '';
@@ -2008,7 +2021,7 @@ function fiche(n){const o=NX[n];if(!o)return;__fi=n;recentAjout(n);const pl=o.pl
     ${factBloc(n,pl)}
     ${accesBloc(n)}${propBloc(n)}
     ${planifBloc(n,pl,s)}${waBloc(n,pl)}${waCreneauBloc(n,pl)}
-    ${b.motif?`<div class="s"><h4>Note du robot</h4>${esc(b.motif)}</div>`:''}${b.n_bc&&(['rouge','orange'].includes(b.risque)||/reprendre/i.test(b.statut||''))?blocBC(b.n_bc):''}
+    ${b.motif?`<div class="s"><h4>Note du robot</h4>${esc(b.motif)}</div>`:''}${b.n_bc&&(['rouge','orange'].includes(b.risque)||/reprendre/i.test(b.statut||'')||(D.actions||{})['dem:'+b.n_bc])?blocBC(b.n_bc):''}
     <div class="s">${b.pdf?pdfA(b.pdf,'Voir le BC (PDF)')+' · ':''}<a href="https://rmsbatiment.app.nexxio.fr/main/item?order_number=${encodeURIComponent(n)}" target="_blank">Ouvrir dans Nexxio</a>${agendaUrl(n,pl,x)?` · <a class="btn" href="${esc(agendaUrl(n,pl,x))}" target="_blank" title="Ouvre Google Agenda avec l'événement rempli comme le bouton de Nexxio : choisir l'agenda du sous-traitant puis Enregistrer">Ajouter à l'agenda</a>`:''}</div>`;
   lierRdvLoc(n);lierSuiv(n);lierFact(n);lierProp(n);lierPlanif(n);lierWa(n);lierWac(n);lierBlocBC();
   const f=document.getElementById('fiche');f.hidden=false;document.getElementById('ffermer').onclick=()=>f.hidden=true;f.onclick=e=>{if(e.target===f)f.hidden=true}}
@@ -2173,7 +2186,7 @@ function lierWac(n){const go=document.getElementById('wc-go');if(!go)return;cons
 // (robot.accepter_demandes) et écrit le résultat dans D.actions. Un clic = cette commande seulement.
 function extEtat(n){const v=NOTE.get('ext:'+n), a=(D.actions||{})['ext:'+n], ts=+(()=>{try{return localStorage.getItem('ts:ext:'+n)}catch(e){return 0}})()||0;
   const res=a&&(!v||a.ts>=ts)?a:null;
-  if(v&&!res)return '<span class="chip info">Demande envoyée</span> <span class="tag">le robot l\'accepte à son prochain passage</span>';
+  if(v&&!res)return '<span class="chip info">Demande envoyée</span> <span class="tag">le robot l\'accepte en quelques minutes</span>';
   if(res)return `<span class="chip ${res.etat==='ok'?'ok':'bad'}">${res.etat==='ok'?'Acceptée par le robot':'Non acceptée'}</span> <span class="tag" title="${esc(res.message||'')}">${esc(res.etat==='ok'?res.message||'':clairErr(res.message))}</span>`;
   return ''}
 function extBouton(n){return `<span class="extv">${extEtat(n)||`<button class="btn" data-extok="${esc(n)}">Valider sur l'Extranet</button>`}</span>`}
@@ -2917,10 +2930,10 @@ function vie(){const el=document.getElementById('vie');if(!el)return;
 // 23/11 (J : « accusé de réception des clics ») : chaque clic d'action (Planifier, Valider Extranet, WhatsApp, message au manager) reste « en attente du robot »
 // tant que le résultat (actions_tableau.json, D.actions) n'est pas plus récent que le clic ; rouge au-delà de 30 min
 function clicsAttente(){const el=document.getElementById('clics');if(!el)return;if(!FB){el.innerHTML='';el.className='vie';return}
-  const now=Date.now(),A=D.actions||{},NOMS={plan:'Planifier',ext:'Valider Extranet',wa:'WhatsApp',dem:'Message au manager'},L=[];
-  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),m=/^(plan|ext|wa|mgr:bc):(.+)$/.exec(k);if(!m)continue;
+  const now=Date.now(),A=D.actions||{},NOMS={plan:'Planifier',ext:'Valider Extranet',wa:'WhatsApp',dem:'Message au manager',conf:'Confirmation'},L=[];
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),m=/^(plan|ext|wa|mgr:bc|mgr:conf):(.+)$/.exec(k);if(!m)continue;
     const v=localStorage.getItem(k),ts=+localStorage.getItem('ts:'+k)||0;if(!v||v==='0'||!ts||now-ts>3*864e5)continue;
-    const t=m[1]==='mgr:bc'?'dem':m[1],a=A[t+':'+m[2]],at=a?(+a.ts||(a.quand?new Date(a.quand).getTime():0)):0;
+    const t=m[1]==='mgr:bc'?'dem':m[1]==='mgr:conf'?'conf':m[1],a=A[(t==='conf'?'dem':t)+':'+m[2]],at=a?(t==='conf'?+a.conf_ts||0:(+a.ts||(a.quand?new Date(a.quand).getTime():0))):0;
     if(a&&at>=ts)continue;L.push({t,n:m[2],min:Math.round((now-ts)/60000)})}}catch(e){}
   if(!L.length){el.innerHTML='';el.className='vie';return}
   L.sort((a,b)=>b.min-a.min);const vieux=L[0].min>30;
@@ -2955,7 +2968,7 @@ function propBloc(n){const p=PROPS[n];if(!p)return '';
   let etat='';
   if(p.etat==='appliquée')etat=`<span class="chip ok">Appliquée</span> ${p.fait_le?fr(String(p.fait_le).slice(0,10)):''} ${esc(p.resultat||'')}`;
   else if(p.etat==='échec')etat=`<span class="chip bad">Échec</span> ${esc(p.resultat||'')}`;
-  else if(clic)etat='<span class="chip info">Demande envoyée</span> le robot l’applique à son prochain passage';
+  else if(clic)etat='<span class="chip info">Demande envoyée</span> le robot l’applique en quelques minutes';
   else etat=`<span class="chip warn">À valider</span> <button class="btn prim" id="prop-go">${propAnn(n)?'Annuler la commande':propRes(n)?'Supprimer et ressaisir':'Appliquer'}</button>`;
   return `<div class="s" id="propb"><h4>Correction proposée par le robot</h4><div><b>${esc(propQuoi(p.quoi))}</b> : ${esc(propDetail(p))}</div>
     ${p.pourquoi?`<span class="b2">Pourquoi : ${esc(p.pourquoi)}</span>`:''}<div style="margin-top:8px">${etat}</div></div>`}
