@@ -1212,7 +1212,7 @@ document.getElementById('maj').textContent=`Mis à jour le ${D.genere}${D.pc?' �
 (function(){
   const QUOI={'Extranet Alliade':'relancer CONNEXION EXTRANET.bat sur le PC du robot','Boîtes mail':'vérifier Outlook sur le PC du robot, ou relancer CONNEXION GRAPH.bat',
     'Contrôle IA':'clé API à vérifier (uv run agent_bc_sdk.py --cle) ; en attendant, aucune commande n\'est prise en compte seule'};
-  const a=Object.entries(D.connexions||{}).map(([n,x])=>`<b>${esc(n)}</b> en panne depuis le ${esc(fr((x.depuis||'').slice(0,10)))} à ${esc((x.depuis||'').slice(11,16))} <span title="${esc(x.erreur||'')}">(${esc(clairErr(x.erreur||''))})</span> : ${esc(QUOI[n]||'à vérifier')}.`);
+  const a=Object.entries(D.connexions||{}).map(([n,x])=>`<b>${esc(n)}</b> en panne depuis le ${esc(fr((x.depuis||'').slice(0,10)))} à ${esc((x.depuis||'').slice(11,16))} <span title="${esc(x.erreur||'')}">(${esc(x.raison||clairErr(x.erreur||''))})</span>${x.raison?'':' : '+esc(QUOI[n]||'à vérifier')}.`);
   const s=D.suivi_genere?new Date(D.suivi_genere):null, now=new Date(), h=now.getHours(), j=now.getDay();
   if(s&&now-s>60*60000)a.push(`<b>Nexxio</b> pas relu depuis le ${s.toLocaleDateString('fr-FR')} à ${s.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})} : connexion ou mot de passe Nexxio à vérifier sur le PC du robot.`);
   // 16/11 (J, idée retenue) : la page en ligne restée 35 h sans rien recevoir ne se voyait que dans « État du robot »
@@ -1238,6 +1238,10 @@ function tendance(){
     (c.length?`<br>Le plus souvent à cause : ${c.map(([t,n])=>`${t} (${n} BC)`).join(', ')}.`:'')}
 // vu le 12/11 : « 39 devis à faire » ici contre 33 sur l'onglet Devis, qui écarte aussi les demandes dont le devis
 // existe déjà dans Nexxio (retrouvé par les références). Même règle aux deux endroits.
+/* 01/12 (5293, Vulbens) : devis signé dont l'objet cite le n° Nexxio d'un devis ET sa commune : affiché sur la ligne,
+   avec son statut. Affichage seul : accepter le devis dans Nexxio reste le geste de J. */
+function devisCite(d,DV){const N=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim(), s=' '+N(d.sujet)+' ';
+  const l=DV.filter(x=>x.n_nexxio&&N(x.commune).length>3&&s.includes(' '+x.n_nexxio+' ')&&s.includes(' '+N(x.commune)+' '));return l.length===1?l[0]:null}
 function demandesATraiter(){const DV=D.devis||[], N=t=>String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   return (D.demandes||[]).filter(d=>{if(d.genre==='acceptation'||d.traite||d.devis_nexxio||DEV.get(d.recu+d.sujet))return false;
     const r=(d.refs||[]).map(N).filter(x=>x.length>=5);
@@ -1729,7 +1733,7 @@ function devisVue(){
   const trouve=d=>{const r=(d.refs||[]).map(NRM).filter(x=>x.length>=5);if(!r.length)return null;
     return DV.find(x=>{const h=NRM([x.n_bc,x.libelle,x.n_devis].join(' '));return r.some(z=>h.includes(z))})||null};
   // 01/12 : un devis signé n'a de suite que si son devis Nexxio a avancé (ni « En création » ni « À valider client »)
-  DM.forEach(d=>{d._dv=(d.devis_nexxio&&(DV.find(x=>x.n_nexxio===d.devis_nexxio)||{n_nexxio:d.devis_nexxio,statut:((D.planning||[]).find(p=>p.n_nexxio===d.devis_nexxio)||{}).statut||'devis Nexxio'}))||trouve(d);
+  DM.forEach(d=>{d._dv=(d.devis_nexxio&&(DV.find(x=>x.n_nexxio===d.devis_nexxio)||{n_nexxio:d.devis_nexxio,statut:((D.planning||[]).find(p=>p.n_nexxio===d.devis_nexxio)||{}).statut||'devis Nexxio'}))||trouve(d)||(d.genre==='acceptation'?devisCite(d,DV):null);
     const avance=!!d._dv&&!/^(En création|À valider client|devis Nexxio)$/.test(d._dv.statut||'');
     d._ok=!!d.traite||!!DEV.get(d.recu+d.sujet)||(d.genre==='acceptation'?avance:!!d._dv)});
   const signes=DM.filter(d=>d.genre==='acceptation'&&!d._ok);
@@ -1757,7 +1761,7 @@ function devisVue(){
     ['Déjà traitées',d=>!!d._ok]];
   const rangee=d=>{const j=jours(d);return `<tr class="${d._ok?'traite':''}"><td class="nw">${jm(d.recu.slice(0,10))}<span class="b2">${esc(d.recu.slice(11,16))} · ${esc(String(d.boite||'').replace(/@[\w.-]+/g,'@'))}</span></td>
     <td>${bai(d.bailleur)||esc(d.expediteur)}</td><td class="motif"><div class="c"><b>${esc(d.sujet||'(sans objet)')}</b>${(d.mails||[]).length>1?` <span class="chip warn">${d.mails.length-1} relance${d.mails.length>2?'s':''}, dernière le ${jm(d.dernier.slice(0,10))}</span>`:''}<br>${esc(d.extrait)}</div></td>
-    <td class="nw">${(d.refs||[]).map(esc).join('<br>')||'<span class="tag">sans référence</span>'}</td><td>${d._dv?`<b>${esc(d._dv.n_nexxio)}</b>${d._dv.n_devis?' · '+esc(d._dv.n_devis):''}<span class="b2">${esc(d._dv.statut)}</span>`:d.traite?`<span class="b2" style="margin:0">${esc(d.traite)}</span>`:'<span class="tag">aucun</span>'}${d.note?`<span class="b2">${esc(d.note)}</span>`:''}</td>
+    <td class="nw">${(d.refs||[]).map(esc).join('<br>')||'<span class="tag">sans référence</span>'}</td><td>${d._dv?`<b>${esc(d._dv.n_nexxio)}</b>${d._dv.n_devis?' · '+esc(d._dv.n_devis):''}<span class="b2">${esc(d._dv.statut)}</span>${d.genre==='acceptation'?`<span class="b2">signé reçu le ${fr((d.accepte_le||d.dernier||d.recu||'').slice(0,10))}</span>`:''}`:d.traite?`<span class="b2" style="margin:0">${esc(d.traite)}</span>`:'<span class="tag">aucun</span>'}${d.note?`<span class="b2">${esc(d.note)}</span>`:''}</td>
     <td class="num">${d._ok?'':`<span class="chip ${j>7?'bad':j>3?'warn':''}">${j} j</span>`}</td>
     <td>${d.traite||(d._dv&&d.genre!=='acceptation')?'':`<input type="checkbox" data-dev="${esc(d.recu+d.sujet)}" ${DEV.get(d.recu+d.sujet)?'checked':''} title="Marquer traité (mémorisé sur ce PC)">`}</td></tr>`};
   document.getElementById('tdem').innerHTML=dm.length?GR.map(([titre,f])=>{const l=dm.filter(f);return l.length?`<tr class="grp"><td colspan="7"><b>${titre} : ${l.length}</b></td></tr>`+l.map(rangee).join(''):''}).join('')
