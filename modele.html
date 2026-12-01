@@ -1823,10 +1823,13 @@ function moisVue(m0,fin){
 // complète de la nuit, ou ses factures) ; facturé pris sur les factures Nexxio de la période (code marché de la facture).
 var MNOM={L2301024:'Carré de Soie',L2301029:'Porte du Sud',PAPH:'PAPH',ALHSINISTRES:'Sinistres',ALHLOT10:'Lot 10 · peinture Lyon',
   ALHLOT77:'Lot 77 · peinture Saint-Étienne',ALHLOT85:'Lot 85 · sols Saint-Étienne',INLI1492:"IN'LI · département non lu",'2860':'Marché 2860 · sols souples',
-  INLI_LYON:"Lyon (Rhône)",INLI_GEX:"Gex (Ain, Haute-Savoie, Savoie)",INLI_GRENOBLE:"Grenoble (Isère)"};
+  INLI_LYON:"Lyon (Rhône)",INLI_GEX:"Gex (Ain, Haute-Savoie, Savoie)",INLI_GRENOBLE:"Grenoble (Isère)",
+  // 01/12 (J, cases cochées « Noms simples » et « Bailleur + code » ; les quatre derniers gardent leur code)
+  '01':'Divers',AUTRES:'Autres (surtout Ville de Mions)',PARTICULIER:'Particuliers',ENTREPRISE:'Entreprises',onvalh:'Alliade onvalh',
+  '23/0608':'GLH 23/0608',HP2007:'Alliade HP2007',adapt:'adapt',LMH:'LMH',IDF:'IDF',PLOMBELEC:'PLOMBELEC'};
 // 16/11 (J, idée retenue « mes réglages dans le tableau ») : J nomme lui-même un code inconnu (« 01 », « 23/0608 », « onvalh »...),
 // coche partagée « mnom:<code> » ; son nom passe avant celui de MNOM
-function mNom(m){const p=m?NOTE.get('mnom:'+m):'';return m?(p?esc(p)+' <span class="tag">'+esc(m)+'</span>':MNOM[m]?MNOM[m]+' <span class="tag">'+esc(m)+'</span>':esc(m)):'<span class="tag">marché pas encore lu</span>'}
+function mNom(m){const p=m?NOTE.get('mnom:'+m):'';return m?(p?esc(p)+' <span class="tag">'+esc(m)+'</span>':MNOM[m]&&MNOM[m]!==m?MNOM[m]+' <span class="tag">'+esc(m)+'</span>':esc(m)):'<span class="tag">marché pas encore lu</span>'}
 function marchesVue(cmd,m0,fin,cle){const el=document.getElementById('tmar');if(!el)return;
   const S=D.sst||[], P=D.planning||[], FN=D.fnx||[], entre=d=>d&&d>=m0&&d<=fin, G={};
   const mDe={};S.forEach(x=>{if(x.marche)mDe[x.n_nexxio]=x.marche});P.forEach(x=>{if(x.marche&&!mDe[x.n_nexxio])mDe[x.n_nexxio]=x.marche});
@@ -2916,6 +2919,7 @@ const propTs=n=>+(()=>{try{return localStorage.getItem('ts:prop:'+n)}catch(e){re
 function accesBloc(n){const a=(D.acces||{})[n];if(!a||!a.bc)return '';   // 01/12 : accès du BC à côté de ce que montre Nexxio au technicien
   const etat=a.ecart?`<span class="chip bad">Écart</span> ${esc(a.ecart)}`:a.erreur?`<span class="chip warn">Non lu</span>`:'<span class="chip ok">Conforme</span>';
   return `<div class="s" id="accesb"><h4>Accès au logement</h4><div>BC : <b>${esc(a.bc)}</b></div><div>Nexxio : <b>${esc(a.nexxio||'rien')}</b></div>
+    ${a.occupant_bc?`<div>Occupant (BC) : <b>${esc(a.occupant_bc)}</b>${a.occupant_bc==='occupé'?(a.tel_bc?', téléphone sur le BC':', pas de téléphone sur le BC'):''}${a.occupant_ecart?` <span class="chip warn">À vérifier</span> ${esc(a.occupant_ecart)}`:''}</div>`:''}
     <div style="margin-top:6px">${etat}</div>${a.quand?`<span class="b2">Lu le ${fr(String(a.quand).slice(0,10))} à ${esc(String(a.quand).slice(11,16))}${Array.isArray(a.autres)&&a.autres.length?' · même adresse que '+a.autres.map(esc).join(', '):''}</span>`:''}</div>`}
 function propBloc(n){const p=PROPS[n];if(!p)return '';
   const clic=PROP.get(n)&&propTs(n)>(+p.cree_ms||0);
@@ -3127,7 +3131,7 @@ function accueil(){const el=document.getElementById('acc');if(!el)return;
   const F=window.FOCG||[],get=t=>F.find(f=>f.titre===t),relb=(typeof RELB!=='undefined'?RELB:[]).filter(r=>(r.jour||'')>=jr(60)&&!ENV.get(r.id)).length;
   const CARTES=[
    {u:1,t:'À décider',h:'Ce qui attend ta décision',L:[['BC à décider','BC bloqués'],['Corrections proposées par le robot','Corrections à valider'],['Alertes du robot','Alertes du robot et des données'],['Commandes à terminer dans Nexxio','À terminer dans Nexxio']]},
-   {t:'Rendez-vous',h:'Commandes à caler, rapports à attendre',b:'Ouvrir le planning',go:'planning',L:[['Commandes à planifier','Commandes à planifier'],['Rendez-vous sans rapport','Relances'],['Rendez-vous pris à noter dans Nexxio','@rdvnx']]},
+   {t:'Rendez-vous',h:'Commandes à caler, rapports à attendre',b:'Ouvrir le planning',go:'planning',L:[['Commandes à planifier','Commandes à planifier'],['Encore à prendre en compte','Encore à prendre en compte'],['Rendez-vous sans rapport','Relances'],['Rendez-vous pris à noter dans Nexxio','@rdvnx']]},
    {t:'À facturer',h:'Du rapport à la facture',b:'Ouvrir la facturation',go:'fact',L:[['Factures à faire','Factures à faire'],['Terminées sans facture','Terminées, pas encore facturées'],['Rapports à envoyer au bailleur','Rapports à envoyer au bailleur']]},
    {t:'À relancer',h:'Argent et suivis en attente',b:'Voir les relances',go:'relf',L:[['Factures impayées (plus de 60 jours)','Factures impayées en retard'],['Relances des bailleurs','Relances des bailleurs'],['À suivre (mises de côté)','À suivre']]}];
   el.innerHTML='<h2>Aujourd’hui</h2><div class="c-g">'+CARTES.map((c,i)=>{const L=c.L.map(([n,s])=>{const f=get(s);return [n,s==='Relances'?aRetard().length:s==='@rdvnx'?(D.planning||[]).filter(x=>etatAppels(x.n_nexxio).rdv&&!x.rdv).length:(f?f.n:0),s]}).filter(x=>x[1]);
@@ -3276,7 +3280,9 @@ function journee0(){
     etape(propA.length,'Corrections à valider','Le robot propose une correction sur une commande déjà planifiée ou avec un sous-traitant : ouvrir la fiche et cliquer sur le bouton de la proposition',propA.map(n=>li(n,`${esc(PROPS[n].n_bc||'')} · ${esc(propDetail(PROPS[n]).slice(0,90))}`)),'',''),
     etape(relA.length,'Relances des bailleurs','Un bailleur a relancé une commande : répondre, puis cocher « traité » dans la section Relances des bailleurs, plus haut',relA.map(r=>li(r.n_nexxio||r.n_bc,`${esc(r.n_bc)} · ${esc(String(r.motif||'').slice(0,90))}`)),'',''),
     etape(rel.length,'Relevés du mois à envoyer',`Début de mois : le relevé du mois ${/^[aeiouyàâéèêîïôûh]/i.test(nomMois(ymPrec))?'d’':'de '}${nomMois(ymPrec)} de chaque sous-traitant, pour qu'il établisse sa facture ; cocher « envoyé » une fois fait`,rel,'Voir les relevés','rel'),
-    etape(PLN.length+enCrea.length,'Commandes à planifier',`${occ.length} locataire(s) à appeler · ${vac.length} logement(s) vacant(s), clés à récupérer${enCrea.length?` · ${enCrea.length} encore à prendre en compte`:''}`,l1,'Voir À planifier','aplan'),
+    etape(PLN.length,'Commandes à planifier',`${occ.length} locataire(s) à appeler · ${vac.length} logement(s) vacant(s), clés à récupérer`,l1,'Voir À planifier','aplan'),
+    // 01/12 (J) : comptées à part, pour que « à planifier » dise le même nombre partout
+    etape(enCrea.length,'Encore à prendre en compte','Commandes reçues depuis le dernier jour ouvré, pas encore prises en compte dans Nexxio',enCrea.map(l=>li(l.n_nexxio||l.n_bc,`${esc(l.n_bc||'')} · ${esc(l.commune||'')}`)),'',''),
     etape(l2.length,'Rapports à envoyer au bailleur','Arrivés depuis la veille : cocher « envoyé » une fois transmis (Extranet ou mail)',l2,'Voir les rapports','fact'),
     etape(aF.length,'Factures à faire',`${nouv.length} nouveau(x) rapport(s) · ${pretes.length} prête(s) à facturer (facture du sous-traitant reçue)${pretes.length?' pour '+e0(pretes.reduce((s,x)=>s+(x.restant||0),0))+' HT':''} · ${e0(aF.reduce((s,x)=>s+(x.restant||0),0))} HT en tout`,l3,'Voir À facturer','fact'),
     etape(ret.length+rdvnx.length,'Relances',`${ret.length} rapport(s) attendu(s) après RDV${rdvnx.length?` · ${rdvnx.length} RDV pris à mettre dans Nexxio`:''}`,rdvnx.map(x=>li(x.n_nexxio,`${esc(x.commune||'')} · RDV pris au téléphone : à mettre dans Nexxio`)),'Voir les relances','retard'),
