@@ -2067,7 +2067,8 @@ function planControle(n,f){
 function planControleHtml(c){return c.att.map(x=>`<span class="b2"><span class="chip warn">Attention</span> ${esc(x)}</span>`).join('')
   +`<span class="b2">${c.att.length?'':'<span class="chip ok">Prêt</span> '}${esc(c.ok.join(' · '))}</span>`}
 function planifBloc(n,pl,s){const st=(pl&&pl.statut)||'';
-  if(st==='En création')return `<div class="s planif"><h4>Planifier dans Nexxio</h4><span class="chip warn">Impossible pour le moment</span> commande « En création » : elle doit d'abord être prise en compte dans Nexxio.</div>`;
+  // vu le 01/12 sur le tableau du robot (4804, 5008) : une commande « En création » n'est pas dans le planning : statut lu dans la liste des commandes
+  if(st==='En création'||(!st&&((D.sst||[]).find(x=>x.n_nexxio===n)||{}).statut==='En création'))return `<div class="s planif"><h4>Planifier dans Nexxio</h4><span class="chip warn">Impossible pour le moment</span> commande « En création » : elle doit d'abord être prise en compte dans Nexxio.</div>`;
   if(!/^(Prise en compte|Planifi)/.test(st))return '';
   const g=(D.logements||{})[n]||{}, occ=!!(g.nom&&!g.vacant), act=Object.keys((s&&s.sst)||{}).filter(x=>!/lakchiri|gestion bureau/i.test(x));
   const noms=[...new Set([...(D.sst||[]).flatMap(x=>Object.keys(x.sst||{})),...(D.techniciens||[])])].filter(x=>!/lakchiri|gestion bureau/i.test(x)).sort((a,b)=>a.localeCompare(b,'fr'));
