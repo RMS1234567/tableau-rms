@@ -1874,7 +1874,8 @@ function encours(cle){const FN=(D.fnx||[]).filter(f=>f.etat==='Envoyé'), el=doc
   document.getElementById('encst').textContent=`${e0(tot)} HT · état « Envoyé » dans Nexxio, aujourd'hui`;
   const X=D.extranet_factures||[], par={};FN.forEach(f=>par[f.numero]=f);
   const aPointer=X.filter(x=>/^réglée/i.test(x.reglee||'')&&par[x.ref_fournisseur]), vieux=FN.filter(f=>age(f)>=90);
-  document.getElementById('encx').innerHTML=[aPointer.length?`<b>${aPointer.length} facture${aPointer.length>1?'s':''} Alliade réglée${aPointer.length>1?'s':''} selon l'Extranet</b> mais encore « Envoyé » dans Nexxio (${e0(aPointer.reduce((s,x)=>s+(par[x.ref_fournisseur].ht||0),0))} HT) : à pointer « Payé » dans Nexxio (n° ${aPointer.map(x=>esc(x.ref_fournisseur)).join(', ')}).`:'',
+  const douteux=(D.fnx||[]).filter(f=>f.etat==='Montant douteux');
+  document.getElementById('encx').innerHTML=[douteux.length?`<b style="color:var(--rouge)">${douteux.length} facture${douteux.length>1?'s':''} au montant douteux, non comptée${douteux.length>1?'s':''} ici</b> (${e0(douteux.reduce((t,f)=>t+(f.ht||0),0))} HT) : voir Chiffres › Robot › Santé des données.`:'',aPointer.length?`<b>${aPointer.length} facture${aPointer.length>1?'s':''} Alliade réglée${aPointer.length>1?'s':''} selon l'Extranet</b> mais encore « Envoyé » dans Nexxio (${e0(aPointer.reduce((s,x)=>s+(par[x.ref_fournisseur].ht||0),0))} HT) : à pointer « Payé » dans Nexxio (n° ${aPointer.map(x=>esc(x.ref_fournisseur)).join(', ')}).`:'',
     (()=>{const an=FN.filter(f=>age(f)>365&&f.type!=='avoir');return an.length?`<b>${an.length} facture${an.length>1?'s':''} de plus d’un an</b> (${e0(an.reduce((t,f)=>t+(f.ht||0),0))} HT) : très probablement payées et pas pointées. L’accueil les met de côté : son « À encaisser » ne compte que les factures de moins d’un an, sans celles réglées selon l’Extranet.`:''})(),
     vieux.length?`${vieux.length} facture${vieux.length>1?'s':''} de plus de 90 jours : souvent déjà payée${vieux.length>1?'s':''} mais pas pointée${vieux.length>1?'s':''} dans Nexxio ; sinon à relancer.`:'',
     Object.keys(g).length?'Cliquer un bailleur pour la liste de ses factures à relancer.':''].filter(Boolean).join('<br>');
@@ -2002,7 +2003,7 @@ function fiche(n){const o=NX[n];if(!o)return;__fi=n;recentAjout(n);const pl=o.pl
     ${filActivite(n,o,x)}
     ${rdvLoc(n,pl)}
     ${factBloc(n,pl)}
-    ${propBloc(n)}
+    ${accesBloc(n)}${propBloc(n)}
     ${planifBloc(n,pl,s)}${waBloc(n,pl)}${waCreneauBloc(n,pl)}
     ${b.motif?`<div class="s"><h4>Note du robot</h4>${esc(b.motif)}</div>`:''}${b.n_bc&&(['rouge','orange'].includes(b.risque)||/reprendre/i.test(b.statut||''))?blocBC(b.n_bc):''}
     <div class="s">${b.pdf?pdfA(b.pdf,'Voir le BC (PDF)')+' · ':''}<a href="https://rmsbatiment.app.nexxio.fr/main/item?order_number=${encodeURIComponent(n)}" target="_blank">Ouvrir dans Nexxio</a>${agendaUrl(n,pl,x)?` · <a class="btn" href="${esc(agendaUrl(n,pl,x))}" target="_blank" title="Ouvre Google Agenda avec l'événement rempli comme le bouton de Nexxio : choisir l'agenda du sous-traitant puis Enregistrer">Ajouter à l'agenda</a>`:''}</div>`;
@@ -2908,10 +2909,14 @@ vie();setInterval(vie,30000);clicsAttente();
 const propRes=n=>{const q=(PROPS[n]||{}).quoi;return (Array.isArray(q)?q:[q]).includes('ressaisie')};   // 17/11 : « ressaisie » = supprimer la commande en création puis la ressaisir (accord de J pour CE n°)
 const propAnn=n=>{const q=(PROPS[n]||{}).quoi;return (Array.isArray(q)?q:[q]).includes('annulation')};   // 24/11 : annulation proposée après enquête de l'IA (G34092)
 const PQ={annulation:'Annuler la commande',ressaisie:'Supprimer et ressaisir',pilote:'Pilote',gestionnaire:'Gestionnaire',libelle:'Libellé',vacant:'Logement vacant'};
-const propQuoi=q=>(Array.isArray(q)?q:[q]).filter(Boolean).map(x=>{const m=/^(quantite|ligne):(.*)$/.exec(x);return m?(m[1]==='ligne'?'Ligne à ajouter ':'Quantité ligne ')+m[2]:(PQ[x]||x)}).join(', ');
+const propQuoi=q=>(Array.isArray(q)?q:[q]).filter(Boolean).map(x=>{if(/^acces:/.test(x))return 'Accès au logement';const m=/^(quantite|ligne):(.*)$/.exec(x);return m?(m[1]==='ligne'?'Ligne à ajouter ':'Quantité ligne ')+m[2]:(PQ[x]||x)}).join(', ');
 function propDetail(p){if(p.detail)return p.detail;const v=p.valeurs||{};   // 17/11 : à défaut de texte, dit les lignes proposées (quantités, ajouts)
   return [...Object.entries(v.quantites||{}).map(([c,q])=>'Ligne '+c+' : quantité '+q),...(v.ajouts||[]).map(c=>'Ajouter la ligne '+c)].join(' · ')}
 const propTs=n=>+(()=>{try{return localStorage.getItem('ts:prop:'+n)}catch(e){return 0}})()||0;
+function accesBloc(n){const a=(D.acces||{})[n];if(!a||!a.bc)return '';   // 01/12 : accès du BC à côté de ce que montre Nexxio au technicien
+  const etat=a.ecart?`<span class="chip bad">Écart</span> ${esc(a.ecart)}`:a.erreur?`<span class="chip warn">Non lu</span>`:'<span class="chip ok">Conforme</span>';
+  return `<div class="s" id="accesb"><h4>Accès au logement</h4><div>BC : <b>${esc(a.bc)}</b></div><div>Nexxio : <b>${esc(a.nexxio||'rien')}</b></div>
+    <div style="margin-top:6px">${etat}</div>${a.quand?`<span class="b2">Lu le ${fr(String(a.quand).slice(0,10))} à ${esc(String(a.quand).slice(11,16))}${Array.isArray(a.autres)&&a.autres.length?' · même adresse que '+a.autres.map(esc).join(', '):''}</span>`:''}</div>`}
 function propBloc(n){const p=PROPS[n];if(!p)return '';
   const clic=PROP.get(n)&&propTs(n)>(+p.cree_ms||0);
   let etat='';
