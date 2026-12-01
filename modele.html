@@ -2187,6 +2187,7 @@ function lierWac(n){const go=document.getElementById('wc-go');if(!go)return;cons
 function extEtat(n){const v=NOTE.get('ext:'+n), a=(D.actions||{})['ext:'+n], ts=+(()=>{try{return localStorage.getItem('ts:ext:'+n)}catch(e){return 0}})()||0;
   const res=a&&(!v||a.ts>=ts)?a:null;
   if(v&&!res)return '<span class="chip info">Demande envoyée</span> <span class="tag">le robot l\'accepte en quelques minutes</span>';
+  if(res&&res.etat==='en cours')return '<span class="chip info">En cours</span> <span class="tag">si cela reste ainsi plus de 30 min : vérifier sur l\'Extranet</span>';
   if(res)return `<span class="chip ${res.etat==='ok'?'ok':'bad'}">${res.etat==='ok'?'Acceptée par le robot':'Non acceptée'}</span> <span class="tag" title="${esc(res.message||'')}">${esc(res.etat==='ok'?res.message||'':clairErr(res.message))}</span>`;
   return ''}
 function extBouton(n){return `<span class="extv">${extEtat(n)||`<button class="btn" data-extok="${esc(n)}">Valider sur l'Extranet</button>`}</span>`}
@@ -2968,6 +2969,7 @@ function propBloc(n){const p=PROPS[n];if(!p)return '';
   let etat='';
   if(p.etat==='appliquée')etat=`<span class="chip ok">Appliquée</span> ${p.fait_le?fr(String(p.fait_le).slice(0,10)):''} ${esc(p.resultat||'')}`;
   else if(p.etat==='échec')etat=`<span class="chip bad">Échec</span> ${esc(p.resultat||'')}`;
+  else if(p.etat==='en cours')etat='<span class="chip info">En cours</span> si cela reste ainsi plus de 30 min : vérifier la commande dans Nexxio';
   else if(clic)etat='<span class="chip info">Demande envoyée</span> le robot l’applique en quelques minutes';
   else etat=`<span class="chip warn">À valider</span> <button class="btn prim" id="prop-go">${propAnn(n)?'Annuler la commande':propRes(n)?'Supprimer et ressaisir':'Appliquer'}</button>`;
   return `<div class="s" id="propb"><h4>Correction proposée par le robot</h4><div><b>${esc(propQuoi(p.quoi))}</b> : ${esc(propDetail(p))}</div>
