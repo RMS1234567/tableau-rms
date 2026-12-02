@@ -867,6 +867,10 @@ details.det>summary::-webkit-details-marker{display:none}details.det>summary::be
   <section class="card vue" data-v="aplan" hidden><h2><span>À planifier : RDV à prendre</span><span class="tag" id="naplan"></span></h2>
     <p class="sub" style="padding-bottom:10px">Prises en compte dans Nexxio, sans rendez-vous. La plus ancienne en premier. Locataire et travaux lus dans le BC : cliquer sur le numéro pour appeler.</p>
     <div class="seg" id="fap" style="margin:0 0 12px;flex-wrap:wrap;height:auto"></div>
+    <details class="det" id="serie" style="margin:0 0 12px"><summary>Préparer la série (essai : rien ne part) · <span id="nserie"></span></summary>
+      <p class="sub" style="padding-bottom:6px">Trois sous-traitants probables par commande, pré-remplis seulement dans les cas nets. Vous choisissez et vous cochez : rien n'est écrit dans Nexxio ni dans un agenda, aucun SMS. Votre choix sert aux propositions suivantes. Jours fériés et congés non connus.</p>
+      <p class="tag" id="serie-bil" style="margin:0 0 8px"></p>
+      <div class="wrap"><table><thead><tr><th>Retenir</th><th>Nexxio · BC</th><th>Client · travaux</th><th>Sous-traitant</th><th>Rendez-vous proposé</th><th>Ce qui manque</th></tr></thead><tbody id="tserie"></tbody></table></div></details>
     <div class="wrap"><table><thead><tr><th>Nexxio · BC</th><th>Prochaine action</th><th>Client · commune</th><th>Locataire à appeler</th><th>À faire dans le logement</th><th>Pilote · SST</th><th class="num">HT</th><th>PDF</th></tr></thead><tbody id="taplan"></tbody></table></div></section>
   <section class="card vue" data-v="cles" hidden><h2><span>Clés à récupérer : logements vacants</span><span class="tag" id="ncles"></span></h2>
     <p class="tag" style="margin:0 0 10px">Commandes prises en compte, sans RDV, dont le BC dit le logement vacant. Groupées par agence pour une seule tournée. Cocher quand les clés sont récupérées.</p>
@@ -1081,7 +1085,7 @@ const PROP=flag('prop:'), PROPS=D.propositions||{};   // 17/11 : « Appliquer »
 const PAY=flag('pay:'), BAP=flag('bap:');   // 19/11 (J, bon à payer validé d'un clic) : clé = nom du fichier de la facture, rien ne part et rien n'est payé d'ici
    // 13/11 (J) : facture de sous-traitant payée (bon à payer), clé = nom du fichier de la facture   // env: rapport envoyé au bailleur (12/11)
 // 12/11 (J) : aussi les commentaires (« com: ») et les tentatives d'appel au locataire (« app: »), partagés de la même façon
-const CO_P=['imp:','ok:','fact:','dev:','cles:','env:','com:','app:','pay:','bap:','plan:','ext:','wa:','wam:','wac:','mgr:','mnom:','prop:','suiv:','vue:','diag:','clicpb:'], CO_TXT=['com:','app:','plan:','ext:','wa:','wam:','wac:','mgr:','mnom:','suiv:','vue:','diag:','clicpb:'];   // mgr: question au manager (16/11)   // wam: WhatsApp ouvert à la main (15/11 soir)   // wa: WhatsApp RDV (15/11)   // plan: demande de planification (13/11)
+const CO_P=['imp:','ok:','fact:','dev:','cles:','env:','com:','app:','pay:','bap:','plan:','ext:','wa:','wam:','wac:','mgr:','mnom:','prop:','suiv:','vue:','diag:','clicpb:','serie:'], CO_TXT=['com:','app:','serie:','plan:','ext:','wa:','wam:','wac:','mgr:','mnom:','suiv:','vue:','diag:','clicpb:'];   // mgr: question au manager (16/11)   // wam: WhatsApp ouvert à la main (15/11 soir)   // wa: WhatsApp RDV (15/11)   // plan: demande de planification (13/11)
 const NOTE={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},
   set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k);localStorage.setItem('ts:'+k,Date.now())}catch(e){}coSave(k)}};
 // coches des autres PC, relues par le robot (D.coches) : la plus récente gagne, avant le premier affichage
@@ -1592,6 +1596,7 @@ function planning(){
       +(cm?`<span class="b2" title="${esc(cm)}">« ${esc(cm.slice(0,40))}${cm.length>40?'…':''} »</span>`:'')};
   const topoL=x=>{const g=(D.logements||{})[x.n_nexxio];return g&&g.topo?esc(g.topo):note(x)};
   document.getElementById('taplan').innerHTML=a.length?a.map(x=>`<tr><td class="nw"><b>${esc(x.n_nexxio)}</b><span class="b2">${esc(x.n_bc)}</span></td><td>${(o=>`<span class="chip ${o.c}">${esc(o.t)}</span>`)(prochaine(x))}${ageJ(x)!=null?`<span class="b2">reçue il y a ${ageJ(x)} j</span>`:''}</td><td>${cli(x)}<span class="b2">${esc(x.commune)}</span></td><td class="nw">${loc(x)}</td><td class="motif"><div class="c">${topoL(x)}</div></td><td>${esc((x.pilote||'').split(' ')[0])}${x.sst?`<span class="b2">◉ ${esc(x.sst)}</span>`:propSst(x)}</td><td class="num">${eur(x.ht)}</td><td>${pdfA(x.pdf)}</td></tr>`).join(''):'<tr><td colspan="8" class="vide">Tout est planifié.</td></tr>';
+  serieVue(a);
   document.getElementById('ncles').textContent=cles.length?cles.length+' logement(s) · '+new Set(cles.map(agenceDe)).size+' agence(s)':'';
   const kc=cles.filter(cherche);
   document.getElementById('tcles').innerHTML=kc.length?kc.map((x,i)=>{const g=LOGS[x.n_nexxio]||{}, ag=agenceDe(x);
@@ -3141,6 +3146,38 @@ function chantiersJour(){const sec=document.getElementById('cj');if(!sec)return;
 /* 20/11 (J : « connecter les briques entre elles pour que les données soient le plus fiables possible ») : UNE seule définition de chaque liste, utilisée partout
    (tuile et vue du Planning, trois colonnes, Ma journée, Chantiers du jour) ; avant, « à planifier » valait 68 ici et 13 là, « RDV passés sans rapport » 53 et 42. */
 function aRetard(){const R=new Map((D.rdv_retard||[]).map(r=>[r.n,r.der]));return (D.planning||[]).filter(x=>{const d=R.get(x.n_nexxio);if(d)x._der=d;return !!d})}   // 26/11 : liste calculée par tableau.rdv_sans_rapport (Python), la même partout
+/* ---------- « Préparer la série » (J, 02/12, « 3 équipes au choix ») : étape d'essai, AUCUN bouton d'envoi ----------
+   Pour chaque commande à planifier, trois sous-traitants probables avec la raison, pré-remplis seulement dans les cas nets.
+   J choisit et coche ; son choix (coche « serie:<n> ») sert aux propositions suivantes. Le robot n'agit sur rien. */
+function serieChoix(n){try{const v=NOTE.get('serie:'+n);return v?JSON.parse(v):{}}catch(e){return {}}}   // « function » : appelée par le planning avant cette ligne
+function serieDate(S,sst){const c=sst?(S.charge||{})[sst]:null;return (S.jours||[]).find(j=>!(c&&c[j]))||(S.jours||[])[0]||''}
+function serieEtat(S,n,l){const ch=serieChoix(n), sst=ch.sst!=null?ch.sst:(l.pre||''), d=ch.d&&ch.d>=(S.jours||[''])[0]?ch.d:serieDate(S,sst);
+  return {sst,d,h:ch.h||S.heure,ok:!!ch.ok&&!!sst,touche:ch.sst!=null||!!ch.d||!!ch.h}}
+function serieCharge(S,sst,d){if(!sst)return '';const c=(S.charge||{})[sst];if(!c)return 'agenda non reconnu';const k=c[d]||0;return k?k+' commande(s) déjà dans son agenda ce jour-là':'rien dans son agenda ce jour-là'}
+function serieRaison(l,sst){if(!sst)return l.trois.length?l.trois.map((t,i)=>`${i+1}. <b>${esc(t.sst)}</b> : ${esc(t.pourquoi)}`).join('<br>'):'aucune proposition';
+  const t=l.trois.find(x=>x.sst===sst);return esc(l.pre===sst?'Pré-rempli, '+l.pre_pourquoi:t?t.pourquoi:'votre choix')}
+function serieCompte(){const el=document.getElementById('nserie');if(!el||!D.serie)return;const L=D.serie.lignes||[];
+  const k=L.filter(l=>serieEtat(D.serie,l.n,l).ok).length;el.textContent=`${L.length} commande(s)${k?' · '+k+' cochée(s)':''}`}
+function serieVue(liste){const S=D.serie, bloc=document.getElementById('serie');if(!bloc)return;
+  if(!S||!(S.lignes||[]).length){bloc.hidden=true;return}bloc.hidden=false;
+  const B=S.bilan||{};document.getElementById('serie-bil').textContent=B.planifiees?`Depuis le ${fr(B.depuis)} : ${B.planifiees} commande(s) proposée(s) puis affectée(s) dans Nexxio ; votre sous-traitant était dans les 3 pour ${B.dans_les_3}${B.pre_remplies?`, pré-rempli juste ${B.pre_justes} fois sur ${B.pre_remplies}`:''}.`:'Le bilan des propositions s’affichera ici dès les premières affectations.';
+  const par=new Map(S.lignes.map(l=>[l.n,l])), L=liste.map(x=>[x,par.get(x.n_nexxio)]).filter(a=>a[1]);
+  document.getElementById('tserie').innerHTML=L.length?L.map(([x,l])=>{const e=serieEtat(S,l.n,l), p=l.trois.map(t=>t.sst);
+    const opt=s=>`<option value="${esc(s)}" ${e.sst===s?'selected':''}>${esc(s)}</option>`;
+    return `<tr data-serie="${esc(l.n)}"><td><input type="checkbox" class="se-ok" ${e.ok?'checked':''} aria-label="Retenir la ${esc(l.n)}"></td>
+      <td class="nw"><b>${esc(l.n)}</b><span class="b2">${esc(x.n_bc||'')}</span></td>
+      <td>${bai(x.client||x.bailleur||'')} ${esc(x.commune||'')}<span class="b2">${esc(l.met||'travaux non lus')}</span>${l.meme.length?`<span class="b2">même adresse : ${l.meme.map(esc).join(', ')}</span>`:''}</td>
+      <td><select class="se-sst"><option value="">à choisir</option><optgroup label="Proposés">${p.map(opt).join('')}</optgroup><optgroup label="Autres">${(S.sst||[]).filter(s=>!p.includes(s)).map(opt).join('')}</optgroup></select><span class="b2 se-pq">${serieRaison(l,e.sst)}</span></td>
+      <td><input type="date" class="se-d" min="${esc((S.jours||[''])[0])}" value="${esc(e.d)}"><input type="time" class="se-h" step="900" value="${esc(e.h)}"><span class="b2 se-ch">${esc(serieCharge(S,e.sst,e.d))}</span></td>
+      <td>${l.manque.map(esc).join('<br>')}</td></tr>`}).join(''):'<tr><td colspan="6" class="vide">Aucune commande à préparer avec ce filtre.</td></tr>';
+  document.querySelectorAll('#tserie tr[data-serie]').forEach(tr=>{const n=tr.dataset.serie, l=par.get(n), q=c=>tr.querySelector(c);
+    const garder=(champ)=>{const sst=q('.se-sst').value;if(champ==='sst'){q('.se-d').value=serieDate(S,sst)}
+      if(!sst)q('.se-ok').checked=false;const ch=serieChoix(n);
+      if(champ==='sst')ch.sst=sst;if(champ==='d')ch.d=q('.se-d').value;if(champ==='h')ch.h=q('.se-h').value;
+      if(champ==='sst')delete ch.d;ch.ok=q('.se-ok').checked?1:0;if(ch.ok&&ch.sst==null)ch.sst=sst;ch.par=WEB?webQui():'';
+      NOTE.set('serie:'+n,JSON.stringify(ch));q('.se-pq').innerHTML=serieRaison(l,sst);q('.se-ch').textContent=serieCharge(S,sst,q('.se-d').value);serieCompte()};
+    q('.se-sst').onchange=()=>garder('sst');q('.se-d').onchange=()=>garder('d');q('.se-h').onchange=()=>garder('h');q('.se-ok').onchange=()=>garder('ok')});
+  serieCompte()}
 function aPlanifier(){const R=new Map((D.a_planifier||[]).map((n,i)=>[n,i]));return (D.planning||[]).filter(x=>R.has(x.n_nexxio)).sort((a,b)=>R.get(a.n_nexxio)-R.get(b.n_nexxio))}   // calculée par tableau.a_planifier (Python)
 function tresorerie(){const el=document.getElementById('treso');if(!el)return;
   const age=f=>Math.round((new Date(today)-new Date(f.date))/864e5);
