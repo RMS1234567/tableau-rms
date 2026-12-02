@@ -1076,9 +1076,23 @@ const PAY=flag('pay:'), BAP=flag('bap:');   // 19/11 (J, bon à payer validé d'
    // 13/11 (J) : facture de sous-traitant payée (bon à payer), clé = nom du fichier de la facture   // env: rapport envoyé au bailleur (12/11)
 // 12/11 (J) : aussi les commentaires (« com: ») et les tentatives d'appel au locataire (« app: »), partagés de la même façon
 // « imp: » (cases d'impression retirées le 02/12) reste partagé : les coches déjà écrites ne sont pas effacées
-const CO_P=['imp:','ok:','fact:','dev:','cles:','env:','com:','app:','pay:','bap:','plan:','ext:','wa:','wam:','wac:','mgr:','mnom:','prop:','suiv:','vue:','diag:','clicpb:','serie:'], CO_TXT=['com:','app:','serie:','plan:','ext:','wa:','wam:','wac:','mgr:','mnom:','suiv:','vue:','diag:','clicpb:'];   // mgr: question au manager (16/11)   // wam: WhatsApp ouvert à la main (15/11 soir)   // wa: WhatsApp RDV (15/11)   // plan: demande de planification (13/11)
+const CO_P=['imp:','ok:','fact:','dev:','cles:','env:','com:','app:','pay:','bap:','plan:','ext:','wa:','wam:','wac:','mgr:','mnom:','prop:','suiv:','vue:','diag:','clicpb:','serie:','tel:'], CO_TXT=['com:','app:','serie:','plan:','ext:','wa:','wam:','wac:','mgr:','mnom:','suiv:','vue:','diag:','clicpb:','tel:'];   // mgr: question au manager (16/11)   // wam: WhatsApp ouvert à la main (15/11 soir)   // wa: WhatsApp RDV (15/11)   // plan: demande de planification (13/11)
 const NOTE={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},
   set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k);localStorage.setItem('ts:'+k,Date.now())}catch(e){}coSave(k)}};
+// 02/12 (J : « lorsqu'on clique sur ouvrir dans WhatsApp ça nous amène au bon numéro du sous-traitant et on a juste à leur
+// envoyer ») : J note une fois le portable de chaque sous-traitant (coche partagée « tel:<sous-traitant> »). Le bouton ne fait
+// qu'ouvrir WhatsApp sur ce numéro, message écrit : J relit et appuie sur Envoyer. Aucun numéro dans le code.
+function numWa(t){const s=String(t||'').trim();if(!s||/[^\d\s+().\-]/.test(s))return '';
+  const inter=/^(\+|00)/.test(s);let d=s.replace(/\(0\)/g,'').replace(/\D/g,'');if(s.startsWith('00'))d=d.slice(2);
+  if(!inter&&/^0[67]\d{8}$/.test(d))return '33'+d.slice(1);
+  if(d.startsWith('33')){const r=d.slice(2).replace(/^0/,'');return /^[67]\d{8}$/.test(r)?'33'+r:''}
+  return inter&&/^[1-9]\d{7,14}$/.test(d)?d:''}
+const telSst=nom=>numWa(NOTE.get('tel:'+nom));
+// le n° lu sur ses factures n'est que proposé (un clic le retient), et jamais quand plusieurs personnes partagent les factures
+const telFacture=nom=>Object.entries(D.meme_equipe||{}).some(p=>p.includes(nom))?'':String(((D.contacts_sst||{})[nom]||{}).tel||'');
+const waSst=(nom,texte)=>'https://wa.me/'+telSst(nom)+'?text='+encodeURIComponent(texte);
+const telEtat=nom=>telSst(nom)?'WhatsApp s\'ouvrira sur ce numéro':NOTE.get('tel:'+nom)?'numéro non reconnu (portable français, ou +indicatif) : WhatsApp demandera le contact':'numéro à renseigner : WhatsApp demandera le contact';
+const RELO=new Set();   // relances ouvertes : elles le restent quand la page se redessine (coche reçue d'un autre PC)
 // coches des autres PC, relues par le robot (D.coches) : la plus récente gagne, avant le premier affichage
 (function(){try{for(const [k,c] of Object.entries(D.coches||{})){if(!CO_P.some(p=>k.startsWith(p))||!Array.isArray(c))continue;
   if(+c[1]>(+localStorage.getItem('ts:'+k)||0)){const txt=CO_TXT.some(p=>k.startsWith(p));
@@ -1594,18 +1608,28 @@ function planning(){
   document.getElementById('nretard').textContent=retard.length?retard.length+' commande(s)':'';
   document.getElementById('tretard').innerHTML=rt.length?rt.map(ligneRdv).join(''):'<tr><td colspan="9" class="vide">Rien en retard.</td></tr>';
   // 12/11 : relance prête à copier par sous-traitant (J : relancer les rapports sans tout retaper ; aucun envoi automatique)
-  // 15/11 soir : + « Ouvrir dans WhatsApp » (même principe que le RDV locataire, décision de J) ; pas de numéro de
-  // sous-traitant dans les données : WhatsApp demande le contact, on relit et on envoie soi-même
+  // 15/11 soir : + « Ouvrir dans WhatsApp » (même principe que le RDV locataire, décision de J) ; 02/12 : sur le numéro que
+  // J a noté sous le sous-traitant, sinon WhatsApp demande le contact ; on relit et on envoie soi-même
   // RDV de plus de 60 jours : pas relancés (vieilles commandes jamais mises à jour dans Nexxio), seulement comptés
   const parSst={}, vieuxRdv=retard.filter(x=>(x.rdv_iso||'').slice(0,10)<jr(60)).length;
   retard.filter(x=>(x.rdv_iso||'').slice(0,10)>=jr(60)).forEach(x=>String(x.sst||'Sans sous-traitant affecté').split(', ').forEach(s=>(parSst[s]=parSst[s]||[]).push(x)));
   const msgRel=(s,l)=>`Bonjour${/Sans sous-traitant/.test(s)?'':' '+s.split(' ')[0]},\nNous n'avons pas encore reçu le rapport d'intervention de :\n`+
     l.map(x=>`- ${x.n_nexxio} · ${x.commune||''} · RDV du ${fr((x.rdv_iso||'').slice(0,10))}${x.n_bc?' · BC '+x.n_bc:''}`).join('\n')+`\nMerci de nous l'envoyer rapidement (photos avant / après).\nRMS BATIMENT`;
   const rel=Object.entries(parSst).sort((a,b)=>b[1].length-a[1].length);
-  document.getElementById('relances').innerHTML=rel.length?rel.map(([s,l],i)=>`<details class="det" style="margin:6px 0"><summary><b>${esc(s)}</b> · ${l.length} rapport${l.length>1?'s':''} attendu${l.length>1?'s':''} (le plus ancien : RDV du ${fr((l[0].rdv_iso||'').slice(0,10))})</summary>
+  const qui=s=>!/Sans sous-traitant/.test(s);
+  const telBloc=s=>{if(!qui(s))return '';const f=telFacture(s);return `<div class="telsst" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 8px">
+    <label>n° WhatsApp <input type="tel" inputmode="tel" autocomplete="off" data-tel="${esc(s)}" value="${esc(NOTE.get('tel:'+s))}" placeholder="portable" style="width:11em;max-width:100%"></label>
+    ${!NOTE.get('tel:'+s)&&numWa(f)?`<button class="btn" data-telf="${esc(s)}" title="Numéro lu en tête de ses factures : vérifier que c'est bien le sien">Retenir ${esc(f)} (lu sur ses factures)</button>`:''}
+    <span class="tag" data-teletat="${esc(s)}">${esc(telEtat(s))}</span></div>`};
+  document.getElementById('relances').innerHTML=rel.length?rel.map(([s,l],i)=>`<details class="det" data-relo="${esc(s)}" ${RELO.has(s)?'open':''} style="margin:6px 0"><summary><b>${esc(s)}</b> · ${l.length} rapport${l.length>1?'s':''} attendu${l.length>1?'s':''} (le plus ancien : RDV du ${fr((l[0].rdv_iso||'').slice(0,10))})</summary>
     <textarea readonly rows="${Math.min(l.length+4,12)}" style="width:100%;box-sizing:border-box;margin:6px 0;font:inherit;font-size:13px" id="rel${i}">${esc(msgRel(s,l))}</textarea>
-    <button class="btn" data-copie="rel${i}">Copier le message</button> <a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msgRel(s,l))}" title="WhatsApp s'ouvre avec le message écrit : choisir le sous-traitant dans les contacts, relire, envoyer">Ouvrir dans WhatsApp</a></details>`).join('')+(vieuxRdv?`<p class="tag" style="margin-top:8px">${vieuxRdv} RDV de plus de 60 jours non relancés : commandes sans doute faites mais jamais mises à jour dans Nexxio, à vérifier.</p>`:''):'<div class="vide">Aucune relance à faire.</div>';
+    ${telBloc(s)}<button class="btn" data-copie="rel${i}">Copier le message</button> <a class="btn" data-wasst="${esc(s)}" data-i="${i}" target="_blank" rel="noopener" href="${esc(qui(s)?waSst(s,msgRel(s,l)):'https://wa.me/?text='+encodeURIComponent(msgRel(s,l)))}" title="WhatsApp s'ouvre avec le message écrit : relire, envoyer soi-même">Ouvrir dans WhatsApp</a></details>`).join('')+(vieuxRdv?`<p class="tag" style="margin-top:8px">${vieuxRdv} RDV de plus de 60 jours non relancés : commandes sans doute faites mais jamais mises à jour dans Nexxio, à vérifier.</p>`:''):'<div class="vide">Aucune relance à faire.</div>';
   document.querySelectorAll('#relances [data-copie]').forEach(b=>b.onclick=()=>copier(document.getElementById(b.dataset.copie).value,b));
+  document.querySelectorAll('#relances details[data-relo]').forEach(d=>d.ontoggle=()=>{d.open?RELO.add(d.dataset.relo):RELO.delete(d.dataset.relo)});
+  const telMaj=(d,s,v)=>{const a=d.querySelector('a[data-wasst]'),n=numWa(v);a.href='https://wa.me/'+n+'?text='+encodeURIComponent(document.getElementById('rel'+a.dataset.i).value);
+    d.querySelector('[data-teletat]').textContent=n?'WhatsApp s\'ouvrira sur ce numéro':v.trim()?'numéro non reconnu (portable français, ou +indicatif) : WhatsApp demandera le contact':'numéro à renseigner : WhatsApp demandera le contact'};
+  document.querySelectorAll('#relances input[data-tel]').forEach(c=>{const d=c.closest('details'),s=c.dataset.tel;c.oninput=()=>telMaj(d,s,c.value);c.onchange=()=>{NOTE.set('tel:'+s,c.value.trim());telMaj(d,s,c.value)}});
+  document.querySelectorAll('#relances [data-telf]').forEach(b=>b.onclick=()=>{const s=b.dataset.telf,d=b.closest('details'),c=d.querySelector('input[data-tel]');c.value=telFacture(s);c.onchange();b.remove()});
   document.getElementById('nvenir').textContent=venir.length?venir.length+' RDV':'';
   document.getElementById('tvenir').innerHTML=v.length?v.map(ligneRdv).join(''):'<tr><td colspan="9" class="vide">Aucun RDV à venir.</td></tr>';
   document.getElementById('ncours').textContent=cours.length?cours.length+' chantier(s)':'';
@@ -1742,15 +1766,18 @@ function devisVue(){
   const dm=DM.filter(d=>(voir||!d._ok)&&cherche(d));
   document.getElementById('ndem').textContent=[aTraiter.length?aTraiter.length+' demande(s)':'',signes.length?signes.length+' devis signé(s) sans suite':''].filter(Boolean).join(' · ');
   const GR=[['Devis signés ou acceptés par le bailleur, sans suite vue dans Nexxio',d=>!d._ok&&d.genre==='acceptation'],
-    ['Sans devis Nexxio, reçues il y a 30 jours ou moins',d=>!d._ok&&d.genre!=='acceptation'&&jours(d)<=30],
-    ['Sans devis Nexxio depuis plus de 30 jours',d=>!d._ok&&d.genre!=='acceptation'&&jours(d)>30],
+    ['Restées sans devis, la plus ancienne d\'abord',d=>!d._ok&&d.genre!=='acceptation',true],     // 02/12 (J)
     ['Déjà traitées',d=>!!d._ok]];
+  // 02/12 : ce qui a été retrouvé et la confiance à lui accorder ; rien sur une demande que J a classée lui-même
+  const pisteDe=d=>{const p=d.piste;if(!p||d.genre==='acceptation'||d.traite||DEV.get(d.recu+d.sujet))return '';
+    if(d._dv&&!(p.n||[]).includes(d._dv.n_nexxio))return '';   // gardien (02/12) : jamais « aucun devis » à côté d'un devis affiché
+    return `<span class="b2 piste"><span class="chip ${p.fiab==='sûr'?'info':'warn'}">${esc(p.fiab)}</span> ${esc(p.texte)}</span>`};
   const rangee=d=>{const j=jours(d);return `<tr class="${d._ok?'traite':''}"><td class="nw">${jm(d.recu.slice(0,10))}<span class="b2">${esc(d.recu.slice(11,16))} · ${esc(String(d.boite||'').replace(/@[\w.-]+/g,'@'))}</span></td>
     <td>${bai(d.bailleur)||esc(d.expediteur)}</td><td class="motif"><div class="c"><b>${esc(d.sujet||'(sans objet)')}</b>${(d.mails||[]).length>1?` <span class="chip warn">${d.mails.length-1} relance${d.mails.length>2?'s':''}, dernière le ${jm(d.dernier.slice(0,10))}</span>`:''}<br>${esc(d.extrait)}</div></td>
-    <td class="nw">${(d.refs||[]).map(esc).join('<br>')||'<span class="tag">sans référence</span>'}</td><td>${d._dv?`<b>${esc(d._dv.n_nexxio)}</b>${d._dv.n_devis?' · '+esc(d._dv.n_devis):''}<span class="b2">${esc(d._dv.statut)}</span>${d.genre==='acceptation'?`<span class="b2">signé reçu le ${fr((d.accepte_le||d.dernier||d.recu||'').slice(0,10))}</span>`:''}`:d.traite?`<span class="b2" style="margin:0">${esc(d.traite)}</span>`:'<span class="tag">aucun</span>'}${d.note?`<span class="b2">${esc(d.note)}</span>`:''}</td>
+    <td class="nw">${(d.refs||[]).map(esc).join('<br>')||'<span class="tag">sans référence</span>'}</td><td>${d._dv?`<b>${esc(d._dv.n_nexxio)}</b>${d._dv.n_devis?' · '+esc(d._dv.n_devis):''}<span class="b2">${esc(d._dv.statut)}</span>${d.genre==='acceptation'?`<span class="b2">signé reçu le ${fr((d.accepte_le||d.dernier||d.recu||'').slice(0,10))}</span>`:''}`:d.traite?`<span class="b2" style="margin:0">${esc(d.traite)}</span>`:'<span class="tag">aucun</span>'}${pisteDe(d)}${d.note?`<span class="b2">${esc(d.note)}</span>`:''}</td>
     <td class="num">${d._ok?'':`<span class="chip ${j>7?'bad':j>3?'warn':''}">${j} j</span>`}</td>
     <td>${d.traite||(d._dv&&d.genre!=='acceptation')?'':`<input type="checkbox" data-dev="${esc(d.recu+d.sujet)}" ${DEV.get(d.recu+d.sujet)?'checked':''} title="Marquer traité (mémorisé sur ce PC)">`}</td></tr>`};
-  document.getElementById('tdem').innerHTML=dm.length?GR.map(([titre,f])=>{const l=dm.filter(f);return l.length?`<tr class="grp"><td colspan="7"><b>${titre} : ${l.length}</b></td></tr>`+l.map(rangee).join(''):''}).join('')
+  document.getElementById('tdem').innerHTML=dm.length?GR.map(([titre,f,anciennes])=>{const l=dm.filter(f);if(anciennes)l.reverse();return l.length?`<tr class="grp"><td colspan="7"><b>${titre} : ${l.length}</b></td></tr>`+l.map(rangee).join(''):''}).join('')
     :'<tr><td colspan="7" class="vide">'+(DM.length?'Toutes les demandes ont un devis.':'Aucune demande notée pour l\'instant : le robot les relève dans les mails à chaque passage, et relit 45 jours chaque soir.')+'</td></tr>';
   const ligne=(x,der)=>`<tr><td><b>${esc(x.n_nexxio)}</b></td><td class="nw">${esc(x.n_devis)}${x.type&&x.type!=='Devis'?`<span class="b2">${esc(x.type)}</span>`:''}</td><td>${bai(x.client)}</td><td class="motif"><div class="c">${esc(x.libelle||x.n_bc)}</div></td><td>${esc(x.commune)}</td><td>${der(x)}</td><td class="num">${eur(x.ht)}</td></tr>`;
   const pil=x=>esc((x.pilote||'').split(' ')[0]);
@@ -2436,10 +2463,11 @@ function releveVue(){
   // dans un nouveau mail de la messagerie de J ; J choisit le destinataire, relit et envoie lui-même (le robot n'envoie rien)
   const wa=document.getElementById('rl-wa'),ml=document.getElementById('rl-mail');
   // 17/11 : destinataire prérempli quand le n° ou le mail du sous-traitant est connu (lu sur ses factures ou réglé par J) ; jamais envoyé d'ici
-  const ct=(D.contacts_sst||{})[nom]||{}, tw=String(ct.tel||'').replace(/\D/g,'').replace(/^0/,'33');
-  if(wa){wa.href='https://wa.me/'+tw+'?text='+encodeURIComponent(RELTXT);wa.title=tw?'WhatsApp s\'ouvre sur le '+ct.tel+' (lu sur ses factures) avec le relevé écrit : relire, envoyer':'WhatsApp s\'ouvre avec le relevé écrit : choisir le sous-traitant, relire, envoyer'}
+  const ct=(D.contacts_sst||{})[nom]||{}, tj=telSst(nom), tw=tj||numWa(telFacture(nom));   // 02/12 : le n° noté par J d'abord ; sinon celui des factures, jamais s'il est partagé (gardien)
+  if(wa){wa.href='https://wa.me/'+tw+'?text='+encodeURIComponent(RELTXT);wa.title=tj?'WhatsApp s\'ouvre sur le numéro noté dans les relances, avec le relevé écrit : relire, envoyer':tw?'WhatsApp s\'ouvre sur le '+ct.tel+' (lu sur ses factures) avec le relevé écrit : relire, envoyer':'WhatsApp s\'ouvre avec le relevé écrit : choisir le sous-traitant, relire, envoyer'}
   if(ml){ml.title=ct.mail?'Nouveau mail pour '+ct.mail+' (lu sur ses factures) avec le relevé écrit : relire, envoyer':'Ouvre un nouveau mail avec le relevé écrit : ajouter le destinataire, relire, envoyer'}
-  document.getElementById('rl-ok').insertAdjacentHTML('beforeend',(ct.tel||ct.mail)?` <span class="tag">Destinataire : ${esc([ct.tel,ct.mail].filter(Boolean).join(' · '))}</span>`:' <span class="tag">Destinataire inconnu : à choisir dans WhatsApp ou le mail</span>');
+  const dest=[tj?NOTE.get('tel:'+nom):tw?ct.tel:'',ct.mail].filter(Boolean);
+  document.getElementById('rl-ok').insertAdjacentHTML('beforeend',dest.length?` <span class="tag">Destinataire : ${esc(dest.join(' · '))}</span>`:' <span class="tag">Destinataire inconnu : à choisir dans WhatsApp ou le mail</span>');
   if(ml)ml.href='mailto:'+encodeURIComponent(ct.mail||'').replace(/%40/g,'@')+'?subject='+encodeURIComponent(`RMS BATIMENT - Relevé des interventions ${titreM}`)+'&body='+encodeURIComponent(RELTXT.slice(0,1800)+(RELTXT.length>1800?'\n(suite : voir le relevé joint)':''));
 }
 
