@@ -2159,11 +2159,12 @@ function waApercu(n,pl){const r=String((pl&&pl.rdv_iso)||''),d=new Date(r.slice(
   const cli={LMH:'Lyon Métropole Habitat',GLH:'Grand Lyon Habitat',INLI:"In'li",ALLIADE:'Alliade Habitat'}[String(pl.bailleur||'').toUpperCase()]||String(pl.client||'votre bailleur');
   const m=String(pl.adresse||'').split(' - ').map(x=>x.trim()),cp=m.findIndex(x=>/^\d{5}./.test(x)),adr=cp>=0?m.slice(0,cp+1).join(', '):'votre logement';
   const h=r.length>10&&r.slice(11,16)!=='00:00'?'à '+r.slice(11,13)+' h '+r.slice(14,16):'dans la journée';
-  return `Bonjour, RMS BATIMENT, mandaté par ${cli}, interviendra dans votre logement au ${adr} le ${JRS[d.getDay()]} ${fr(r.slice(0,10))} ${h}. En cas d'empêchement, merci de nous appeler au ${SMS_TEL}. Cordialement, RMS BATIMENT`}
+  // 02/12 (J, case « Aucun numéro ») : les messages WhatsApp ne donnent plus de numéro à rappeler, le locataire répond sur WhatsApp
+  return `Bonjour, RMS BATIMENT, mandaté par ${cli}, interviendra dans votre logement au ${adr} le ${JRS[d.getDay()]} ${fr(r.slice(0,10))} ${h}. En cas d'empêchement, merci de nous répondre sur ce message. Cordialement, RMS BATIMENT`}
 // 15/11 soir : demande de créneau au locataire (commande à planifier), ouverte dans WhatsApp, envoyée par J lui-même
 function waCreneau(pl){const cli={LMH:'Lyon Métropole Habitat',GLH:'Grand Lyon Habitat',INLI:"In'li",ALLIADE:'Alliade Habitat'}[String(pl.bailleur||'').toUpperCase()]||String(pl.client||'votre bailleur');
   const m=String(pl.adresse||'').split(' - ').map(x=>x.trim()),cp=m.findIndex(x=>/^\d{5}./.test(x)),adr=cp>=0?m.slice(0,cp+1).join(', '):'';
-  return `Bonjour, RMS BATIMENT, mandaté par ${cli}, doit intervenir dans votre logement${adr?' au '+adr:''}. Merci de nous indiquer vos disponibilités (jours et heures) en réponse à ce message, ou de nous appeler au ${SMS_TEL}. Cordialement, RMS BATIMENT`}
+  return `Bonjour, RMS BATIMENT, mandaté par ${cli}, doit intervenir dans votre logement${adr?' au '+adr:''}. Merci de nous indiquer vos disponibilités (jours et heures) en réponse à ce message. Cordialement, RMS BATIMENT`}
 function waEtat(n){const v=NOTE.get('wa:'+n), a=(D.actions||{})['wa:'+n], ts=+(()=>{try{return localStorage.getItem('ts:wa:'+n)}catch(e){return 0}})()||0;
   const res=a&&(!v||a.ts>=ts)?a:null;
   if(v&&!res)return '<span class="chip info">Demande envoyée</span> <span class="tag">le robot envoie le WhatsApp à son prochain passage</span> <a href="#" id="wa-annuler">Annuler</a>';
@@ -2605,6 +2606,12 @@ function brouillonCorrection(nom,L){
   return blocs.length?{n:blocs.length,texte:`Objet : ${blocs.length>1?'Vos factures':'Votre facture'} à vérifier\n\nBonjour,\n\nNous avons contrôlé ${blocs.length>1?'vos dernières factures':'votre dernière facture'}. Quelques points sont à revoir :\n\n${blocs.join('\n\n')}\n\nMerci de nous répondre ou de nous envoyer une facture corrigée.\n\nCordialement,\nRMS BATIMENT`}:null;
 }
 // 13/11 (J) : bon à payer par sous-traitant. Une facture reçue 2 fois (même n°, même montant) ne compte qu'une fois.
+// 02/12 (veille : « sst / fac : page très longue », 25 233 px sur téléphone, dont 21 589 de bon à payer) : sur téléphone, les
+// factures de chaque sous-traitant sont repliées sous son nom et ses totaux ; ce qui est ouvert le reste quand la liste se
+// redessine. Rien ne change sur ordinateur.
+const BAPO=new Set();
+function bapPlie(nom,k,table){if(!TEL())return table;
+  return `<details class="det bapd" data-bapd="${esc(nom)}" ${BAPO.has(nom)?'open':''}><summary>Voir les ${k} facture(s)</summary>${table}</details>`}
 function bapVue(L,eq,P){
   const nonP=L.filter(x=>(!eq||x.nom===eq)&&dansP((x.f.date||x.f.recu||'').slice(0,10),P)&&!PAY.get(x.f.fichier)&&!x.pb.some(p=>/même facture reçue 2 fois|^remplacée par/.test(p)));
   const g={};nonP.forEach(x=>{(g[x.nom||'Sous-traitant inconnu']=g[x.nom||'Sous-traitant inconnu']||[]).push(x)});
@@ -2621,13 +2628,14 @@ function bapVue(L,eq,P){
       ${o.length?`<button class="btn prim" data-bapv="${esc(nom)}" title="Un clic : ces ${o.length} factures conformes deviennent un bon à payer. Rien n'est payé ni envoyé.">Valider les ${o.length} conformes</button>`:''}
       ${v.length?`<button class="btn" data-bapc="${esc(nom)}">Copier le bon à payer</button>`:''}</h4>
       ${(br=>br?`<details class="det brc" style="margin:0 0 8px"><summary>Brouillon de mail de correction (${br.n} facture(s)) · à relire, rien n'est envoyé</summary><textarea readonly rows="10" style="width:100%;box-sizing:border-box">${esc(br.texte)}</textarea><button class="btn" data-brc="${esc(nom)}">Copier le texte</button></details>`:'')(brouillonCorrection(nom,l))}
-      <div class="wrap"><table><thead><tr><th>Reçue</th><th>Facture</th><th class="num">Montant HT</th><th>Contrôle</th><th>Bon à payer</th><th>Payé</th></tr></thead><tbody class="bapt">
+      ${bapPlie(nom,l.length,`<div class="wrap"><table><thead><tr><th>Reçue</th><th>Facture</th><th class="num">Montant HT</th><th>Contrôle</th><th>Bon à payer</th><th>Payé</th></tr></thead><tbody class="bapt">
       ${[...v,...o,...k].map(x=>`<tr data-f="${esc(x.f.fichier)}" style="cursor:pointer"><td class="nw">${fr((x.f.recu||'').slice(0,10))}</td><td>${esc(x.f.numero||x.f.fichier)}${x.f.date?`<span class="b2">du ${fr(x.f.date)}</span>`:''}</td>
         <td class="num"><b>${x.f.ht!=null?eur(x.f.ht):'?'}</b></td><td>${chipClasse(x.classe)} ${x.pb.map(p=>`<span class="chip warn">${esc(p)}</span>`).join(' ')}</td>
         <td><input type="checkbox" data-bap="${esc(x.f.fichier)}" ${BAP.get(x.f.fichier)?'checked':''} title="Bon à payer : ta validation pour cette facture (même avec un écart)"></td>
-        <td><input type="checkbox" data-pay="${esc(x.f.fichier)}" title="Payé (virement fait)"></td></tr>`).join('')}</tbody></table></div></div>`}).join('')
+        <td><input type="checkbox" data-pay="${esc(x.f.fichier)}" title="Payé (virement fait)"></td></tr>`).join('')}</tbody></table></div>`)}</div>`}).join('')
     :`<p class="vide" style="padding:14px">${L.length?'Rien à payer pour ces critères : toutes les factures sont marquées payées.':'Aucune facture de sous-traitant lue pour l\'instant.'}</p>`;
   const BT={};S.forEach(([nom,l])=>BT[nom]=txt(nom,vl(l)));
+  document.querySelectorAll('#bap-corps details[data-bapd]').forEach(d=>d.ontoggle=()=>{d.open?BAPO.add(d.dataset.bapd):BAPO.delete(d.dataset.bapd)});
   document.querySelectorAll('#bap-corps [data-brc]').forEach(b=>b.onclick=e=>{e.stopPropagation();copier(b.parentNode.querySelector('textarea').value,b)});
   document.querySelectorAll('#bap-corps [data-bapc]').forEach(b=>b.onclick=e=>{e.stopPropagation();copier(BT[b.dataset.bapc],b)});
   document.querySelectorAll('#bap-corps [data-bapv]').forEach(b=>b.onclick=e=>{e.stopPropagation();(g[b.dataset.bapv]||[]).filter(x=>x.classe==='conforme').forEach(x=>BAP.set(x.f.fichier,true));setTimeout(facturesVue,200)});
