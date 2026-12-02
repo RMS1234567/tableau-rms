@@ -184,10 +184,6 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}th.
 tr.traite td{opacity:.45}
 .ok-box{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);margin-top:5px;cursor:pointer}
 #tcmd{min-width:0}#plus:not(:empty){padding:12px 16px!important;border-top:1px solid var(--line)}
-/* à imprimer */
-.imp li{list-style:none;display:flex;gap:10px;align-items:center;padding:9px 16px;border-bottom:1px solid var(--line)}
-.imp ul{margin:0;padding:0}.imp li a{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
-.imp li a:hover{color:var(--accent)}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none}.d-vert{background:var(--vert)}.d-orange{background:var(--orange)}.d-rouge{background:var(--rouge)}.d-manuel,.d-deja{background:var(--faint)}
 /* blocages */
 .bl{border-bottom:1px solid var(--line)}.bl:last-child{border-bottom:0}
@@ -312,14 +308,12 @@ h1,h2,.tache .tt{text-wrap:balance}.sub,.it .m,.tache .ts,.motif .c,#fiche .s,.h
 .hero .chiffres b{font-size:30px;letter-spacing:-.6px;line-height:1.1}.hero .chiffres span{font-size:13px}
 .ib{position:relative}.ib::after{content:'';position:absolute;inset:-8px}
 .hero .tend{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
-.imp li.jr{background:var(--soft);padding-top:7px;padding-bottom:7px;font-size:12.5px;font-weight:600;color:var(--muted)}.imp li.jr span{flex:1}
-.imp li.jr .btn{padding:3px 10px;font-size:12px}
 /* 17/11 (charte, suite) : champs de saisie des fiches et des panneaux au même style que les listes (coins 10, liseré accent au clic),
    petits boutons des listes un peu plus aérés, appui visible */
 #fiche textarea,#fiche input:not([type=checkbox]):not([type=radio]),#fiche select,.panneau textarea,.panneau input:not([type=checkbox]):not([type=radio]),.panneau select{border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;padding:7px 11px}
 #fiche textarea:focus,#fiche input:focus,#fiche select:focus,.panneau textarea:focus,.panneau input:focus,.panneau select:focus{outline:2px solid var(--accent-bg);border-color:var(--accent)}
 .btn:active{transform:scale(.97)}
-.liste .btn,.wrap td .btn,.imp .btn{padding:4px 11px;font-size:12px;border-radius:9px}
+.liste .btn,.wrap td .btn{padding:4px 11px;font-size:12px;border-radius:9px}
 /* 17/11 (J : « l'ergo des onglets, notamment sous-traitants, n'a pas été faite » : trop d'infos d'un coup, trop de défilement, navigation
    entre vues) : textes d'aide sur une ligne (clic = tout lire), cartes secondaires de Sous-traitants repliées, choix de la vue collé en haut */
 p.sub.aide{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;padding-bottom:10px!important}p.sub.aide.lu{display:block;overflow:visible}
@@ -386,7 +380,6 @@ p.sub.aide::before{content:'▸ ';color:var(--accent);font-weight:700}p.sub.aide
  select,input[type=search]{height:42px;font-size:15px}
  .btn{padding:9px 12px}
  input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
- .imp li{padding:12px 14px}
  /* tableaux en cartes */
  .wrap{overflow:visible;max-height:none}
  .wrap table{min-width:0!important;display:block}
@@ -490,7 +483,7 @@ p.sub.aide::before{content:'▸ ';color:var(--accent);font-weight:700}p.sub.aide
 
 /* 16/11 (J : « au niveau de l'ergo du site », cases cochées) : accueil plus court, planning moins chargé, chiffres d'abord,
    bandeau des coches discret, en-tête plus petit, cartes repliées sur téléphone, même espacement partout */
-#hero .chiffres{display:none}                       /* en double avec Ma journée (à reprendre, à imprimer, à facturer, devis) */
+#hero .chiffres{display:none}                       /* en double avec Ma journée (à reprendre, à facturer, devis) */
 .entete{margin:0 4px 12px!important}.entete h1{font-size:20px!important;letter-spacing:-.2px!important}.entete p{margin:2px 0 0;font-size:12.5px}
 .btn.partage.off,.btn.partage.pause{border-color:var(--orange);color:var(--orange)}
 main section.card,main .hero,#proul{margin-bottom:14px!important}
@@ -819,17 +812,13 @@ details.det>summary::-webkit-details-marker{display:none}details.det>summary::be
     <div class="trois" id="trois"></div>
     <section class="card journee" id="journee" hidden></section>
   </div>
-  <details class="det" id="det"><summary>Détails : journal des BC, à imprimer, blocages</summary>
+  <details class="det" id="det"><summary>Détails : journal des BC, blocages</summary>
   <div id="recents" hidden style="margin-bottom:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center"></div>
   <section class="hero" id="hero"></section>
   <div class="kpis" id="kpis"></div>
   <div class="minis" id="minis"></div>
-  <div class="cols">
-    <section class="card"><h2><span>À faire</span><span class="tag" id="nfaire"></span></h2>
-      <p class="sub">Ce qui attend une action, le plus urgent en premier.</p><div class="liste" id="faire"></div></section>
-    <section class="card imp"><h2><span>À imprimer</span><button class="btn" id="toutimp">Tout marquer imprimé</button></h2>
-      <p class="sub">BC des 14 derniers jours. Cocher une fois imprimé (mémorisé sur ce PC).</p><ul class="liste" id="imp"></ul></section>
-  </div>
+  <section class="card" style="margin-bottom:18px"><h2><span>À faire</span><span class="tag" id="nfaire"></span></h2>
+    <p class="sub">Ce qui attend une action, le plus urgent en premier.</p><div class="liste" id="faire"></div></section>
   <section class="card" id="suivi" hidden style="margin-bottom:18px"></section>
   <section class="card" id="commandes" style="margin-bottom:18px">
     <h2><span>Commandes</span><span class="tag" id="total"></span></h2>
@@ -957,6 +946,7 @@ details.det>summary::-webkit-details-marker{display:none}details.det>summary::be
       <p class="sub" style="padding-bottom:10px" id="fc-aide"></p>
       <div class="wrap"><table><thead><tr><th>Reçue</th><th>Sous-traitant</th><th>Facture</th><th class="num">Montant facture HT</th><th class="num">Prix agenda</th><th class="num">Écart</th><th>Contrôle</th></tr></thead><tbody id="tfc"></tbody></table></div></section>
     <section class="card" id="fc-det" hidden style="margin-top:18px"><h2><span id="fc-dtitre"></span><span class="tag" id="fc-dtag"></span></h2>
+      <div id="fc-cause"></div>
       <div class="wrap"><table><thead><tr><th>Commande</th><th>Trouvée par</th><th>Adresse</th><th>Rapport</th><th>Statut Nexxio</th><th class="num">Facturé</th><th class="num">Prix agenda</th><th>Remarque</th></tr></thead><tbody id="tfcd"></tbody></table></div></section>
     <section class="card" id="rap-eq" style="margin-top:18px"><h2><span>Rapprochement par équipe</span><span class="tag" id="nrq"></span></h2>
       <p class="sub" style="padding-bottom:10px">Pour chaque sous-traitant, commande par commande : ce qu'il a facturé, le prix écrit dans son agenda et ses rapports Nexxio. <b>Pas encore facturé</b> : rapport de l'équipe reçu depuis sa première commande facturée, et aucune facture lue pour cette commande. Cliquer une équipe pour voir les commandes à regarder.</p>
@@ -1079,12 +1069,13 @@ const store={get:(k,d)=>{try{const v=sessionStorage.getItem(k);return v==null?d:
 const st=Object.assign({p:'mois',b:'',r:'',q:'',k:'jour',asc:false,kpi:''},store.get('st',{}));let tout=false;const MAXL=30;
 // 12/11 (J) : chaque coche garde son heure (« ts: ») pour être partagée entre les PC (voir « coches partagées » plus bas)
 const flag=p=>({get:k=>{try{return localStorage.getItem(p+k)==='1'}catch(e){return false}},set:(k,v)=>{try{v?localStorage.setItem(p+k,'1'):localStorage.removeItem(p+k);localStorage.setItem('ts:'+p+k,Date.now())}catch(e){}coSave(p+k)}});
-const IMP=flag('imp:'), OK=flag('ok:'), FACT=flag('fact:'), DEV=flag('dev:'), CLES=flag('cles:'), ENV=flag('env:');
+const OK=flag('ok:'), FACT=flag('fact:'), DEV=flag('dev:'), CLES=flag('cles:'), ENV=flag('env:');
 const RELB=(D.relances||[]).map(r=>Object.assign({id:'relb:'+(r.jour||'')+'|'+(r.n_bc||'')+'|'+(r.heure||'')},r));   // 17/11 : relances des bailleurs, case « traité » = ENV
 const PROP=flag('prop:'), PROPS=D.propositions||{};   // 17/11 : « Appliquer » une correction proposée par le robot : coche partagée prop:<n°>, l'heure du clic doit dépasser cree_ms
 const PAY=flag('pay:'), BAP=flag('bap:');   // 19/11 (J, bon à payer validé d'un clic) : clé = nom du fichier de la facture, rien ne part et rien n'est payé d'ici
    // 13/11 (J) : facture de sous-traitant payée (bon à payer), clé = nom du fichier de la facture   // env: rapport envoyé au bailleur (12/11)
 // 12/11 (J) : aussi les commentaires (« com: ») et les tentatives d'appel au locataire (« app: »), partagés de la même façon
+// « imp: » (cases d'impression retirées le 02/12) reste partagé : les coches déjà écrites ne sont pas effacées
 const CO_P=['imp:','ok:','fact:','dev:','cles:','env:','com:','app:','pay:','bap:','plan:','ext:','wa:','wam:','wac:','mgr:','mnom:','prop:','suiv:','vue:','diag:','clicpb:','serie:'], CO_TXT=['com:','app:','serie:','plan:','ext:','wa:','wam:','wac:','mgr:','mnom:','suiv:','vue:','diag:','clicpb:'];   // mgr: question au manager (16/11)   // wam: WhatsApp ouvert à la main (15/11 soir)   // wa: WhatsApp RDV (15/11)   // plan: demande de planification (13/11)
 const NOTE={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},
   set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k);localStorage.setItem('ts:'+k,Date.now())}catch(e){}coSave(k)}};
@@ -1184,7 +1175,7 @@ function AUTO(l){if(l.risque!=='rouge'&&l.risque!=='orange')return '';
   return ''}
 const FAIT=l=>OK.get(l.n_bc)||!!AUTO(l);
 function dans(p,j){if(p==='tout')return true;if(p==='jour')return j===today;if(p==='mois')return j.slice(0,7)===today.slice(0,7);return j>=jr(6)}
-const aImprimer=()=>L.filter(l=>l.pdf&&!IMP.get(l.pdf)&&l.jour>=jr(14));
+
 const J=L.filter(l=>l.journal), n=v=>parseFloat(v)||0, som=r=>r.reduce((s,l)=>s+n(l.ht),0);
 const lundi=s=>{const d=new Date(s+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10)};
 const SAISI=l=>['Saisi','À prendre en compte','Doublon évité'].includes(l.etat);
@@ -1250,7 +1241,7 @@ function demandesATraiter(){const DV=D.devis||[], N=t=>String(t||'').toUpperCase
   return (D.demandes||[]).filter(d=>{if(d.genre==='acceptation'||d.traite||d.devis_nexxio||DEV.get(d.recu+d.sujet))return false;
     const r=(d.refs||[]).map(N).filter(x=>x.length>=5);
     return !(r.length&&DV.some(x=>{const h=N([x.n_bc,x.libelle,x.n_devis].join(' '));return r.some(z=>h.includes(z))}))})}
-function heros(aR,aO,aI,j,m){
+function heros(aR,aO,j,m){
   const r30=L.filter(l=>l.journal&&l.jour>=jr(30)&&SAISIV(l)), pct=r30.length?Math.round(100*r30.filter(l=>l.risque==='vert').length/r30.length):0;
   // 19/11 : les vrais BC du jour, répartis ; le reste est dit à part (classés sans saisie)
   const PLS={};(D.planning||[]).forEach(x=>{PLS[x.n_nexxio]=x.statut});
@@ -1272,26 +1263,24 @@ function heros(aR,aO,aI,j,m){
   document.getElementById('hero').innerHTML=`<div><span class="eti">Mis à jour le ${esc(D.genere)}</span>
     <h2>${vr.length?`${vr.length} BC reçu${vr.length>1?'s':''} aujourd'hui<br><em>${pris.length} pris en compte · ${enCr.length} en création · ${aJ.length} à faire par toi</em>${sansTxt}`:`Aucun BC reçu aujourd'hui${sansTxt}<br><em>Le robot surveille les boîtes mail toutes les 10 minutes.</em>`}</h2>
     <p>${tendance()}</p>
-    <div class="chiffres"><button data-go="rouge" class="${aR?'r':''}"><b>${aR}</b><span>à reprendre ›</span></button><button data-go="imp"><b>${aI}</b><span>à imprimer ›</span></button><button data-go="fact"><b>${fact.length}</b><span>à facturer ›</span></button><button data-go="devis"><b>${dem}</b><span>devis à faire ›</span></button></div></div>
+    <div class="chiffres"><button data-go="rouge" class="${aR?'r':''}"><b>${aR}</b><span>à reprendre ›</span></button><button data-go="fact"><b>${fact.length}</b><span>à facturer ›</span></button><button data-go="devis"><b>${dem}</b><span>devis à faire ›</span></button></div></div>
     <div class="anneau"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--soft)" stroke-width="10"/><circle cx="60" cy="60" r="52" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pct/100)}"/></svg><div class="v"><div><b>${pct} %</b><span>saisis sans<br>intervention</span></div></div></div>`;
   document.querySelectorAll('#hero [data-go]').forEach(b=>b.onclick=()=>{const g=b.dataset.go;
     if(g==='rouge'){st.kpi='rouge';st.p='tout';st.r='rouge';rendre();document.getElementById('commandes').scrollIntoView({behavior:'smooth'})}
-    else if(g==='imp'){document.getElementById('imp').scrollIntoView({behavior:'smooth',block:'center'})}
     else if(g==='devis'){dv='dem';store.set('dv','dem');onglet('devis');devisVue();window.scrollTo(0,0)}
     else{pv='fact';store.set('pv','fact');onglet('planning');planning();window.scrollTo(0,0);telListe()}});
 }
 function kpis(){
   const j=L.filter(l=>(l.arrive||l.jour)===today&&!(!l.pdf&&DCMD[l.n_nexxio]&&DCMD[l.n_nexxio]<today)), m=L.filter(l=>l.jour.slice(0,7)===today.slice(0,7)&&VRAI(l)), c=r=>j.filter(l=>l.risque===r).length;
-  const aR=L.filter(l=>l.risque==='rouge'&&!FAIT(l)&&l.jour>=jr(30)).length, aO=L.filter(l=>l.risque==='orange'&&!FAIT(l)&&l.jour>=jr(30)).length, aI=aImprimer().length;
+  const aR=L.filter(l=>l.risque==='rouge'&&!FAIT(l)&&l.jour>=jr(30)).length, aO=L.filter(l=>l.risque==='orange'&&!FAIT(l)&&l.jour>=jr(30)).length;
   const j14=[...Array(14)].map((_,i)=>jr(13-i)), par=f=>j14.map(d=>f(L.filter(l=>l.jour===d&&VRAI(l))));
   // 12/11 : carte « Aujourd'hui » retirée, son chiffre et ses couleurs sont dans le titre du grand cadre
   const k=[['mois',m.length,'Ce mois-ci',e0(som(m))+' HT','var(--accent)','€',par(som)],
-    // vu le 11/11 : « À reprendre » et « À imprimer » étaient déjà dans le grand cadre, cartes retirées
+    // vu le 11/11 : « À reprendre » était déjà dans le grand cadre, carte retirée
     ['orange',aO,'À vérifier','Saisis, un point à contrôler','var(--orange)','?',par(r=>r.filter(l=>l.risque==='orange').length)]];
-  document.getElementById('kpis').innerHTML=k.map(x=>`<button class="kpi ${st.kpi===x[0]?'on':''} ${x[1]===0&&['rouge','orange','imp'].includes(x[0])?'zero':''}" style="--c:${x[4]}" data-k="${x[0]}"><span class="l"><i>${x[5]}</i>${x[2]}</span><b>${x[1]}</b><small>${x[3]}</small>${spark(x[6],x[4])}</button>`).join('');
-  heros(aR,aO,aI,j,m);
+  document.getElementById('kpis').innerHTML=k.map(x=>`<button class="kpi ${st.kpi===x[0]?'on':''} ${x[1]===0&&['rouge','orange'].includes(x[0])?'zero':''}" style="--c:${x[4]}" data-k="${x[0]}"><span class="l"><i>${x[5]}</i>${x[2]}</span><b>${x[1]}</b><small>${x[3]}</small>${spark(x[6],x[4])}</button>`).join('');
+  heros(aR,aO,j,m);
   document.querySelectorAll('#kpis .kpi').forEach(b=>b.onclick=()=>{const k=b.dataset.k;st.kpi=st.kpi===k?'':k;
-    if(k==='imp'){st.kpi='';document.getElementById('imp').scrollIntoView({behavior:'smooth',block:'center'});return}
     if(st.kpi==='jour'||st.kpi==='mois'){st.p=st.kpi;st.r=''}else if(st.kpi==='rouge'||st.kpi==='orange'){st.p='tout';st.r=st.kpi}else{st.r=''}
     sync();rendre();document.getElementById('commandes').scrollIntoView({behavior:'smooth'})});
   const nb=document.getElementById('nb-exp');nb.hidden=!aR;nb.textContent=aR;
@@ -1320,15 +1309,7 @@ function rendre(){
   document.getElementById('plus').innerHTML=r.length>MAXL?`<button class="btn" id="bplus">${tout?'Afficher seulement les '+MAXL+' plus récentes':'Afficher les '+(r.length-MAXL)+' autres commandes'}</button>`:'';
   if(r.length>MAXL)document.getElementById('bplus').onclick=()=>{tout=!tout;rendre()};
   document.getElementById('total').textContent=`${r.length} commande${r.length>1?'s':''} · ${eur(som(r))} HT`;
-  const ai=aImprimer().sort((a,b)=>(a.jour+a.heure)<(b.jour+b.heure)?1:-1);
-  // 12/11 (J) : 73 lignes à cocher une par une. Regroupées par jour de réception, avec « Marquer le jour imprimé »
-  const parJ=ai.map((l,i)=>i&&ai[i-1].jour===l.jour?'':`<li class="jr"><span>${l.jour===today?"Aujourd'hui":l.jour===jr(1)?'Hier':new Date(l.jour+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase())} · ${ai.filter(x=>x.jour===l.jour).length} BC</span><button class="btn" data-jimp="${l.jour}">Marquer le jour imprimé</button></li>`);
-  document.getElementById('imp').innerHTML=ai.length?ai.map((l,i)=>parJ[i]+`<li><input type="checkbox" data-f="${esc(l.pdf)}" title="Marquer imprimé"><span class="dot d-${l.risque}"></span><a href="${encodeURI(l.pdf)}" target="_blank"><b>${esc(l.n_nexxio)}</b> · ${esc(l.n_bc)} <span class="tag">${esc(l.commune)}</span></a>${bai(l.bailleur)}<span class="tag">${jm(l.jour)}</span></li>`).join('')
-    :'<li class="vide" style="display:block">Tout est imprimé.</li>';
-  document.getElementById('toutimp').hidden=!ai.length;
   document.querySelectorAll('input[data-ok]').forEach(c=>c.onchange=()=>{OK.set(c.dataset.ok,c.checked);rendre()});
-  document.querySelectorAll('#imp input').forEach(c=>c.onchange=()=>{IMP.set(c.dataset.f,c.checked);setTimeout(rendre,250)});
-  document.querySelectorAll('#imp [data-jimp]').forEach(b=>b.onclick=()=>{aImprimer().filter(l=>l.jour===b.dataset.jimp).forEach(l=>IMP.set(l.pdf,1));rendre()});
   document.querySelectorAll('td.motif').forEach(td=>td.onclick=()=>td.classList.toggle('open'));
 }
 [...new Set(L.map(l=>l.bailleur).filter(Boolean))].sort().forEach(b=>{const o=document.createElement('option');o.value=b;o.textContent=b;document.getElementById('bailleur').appendChild(o)});
@@ -1337,7 +1318,7 @@ document.getElementById('bailleur').onchange=e=>{st.b=e.target.value;rendre()};
 document.getElementById('risque').onchange=e=>{st.r=e.target.value;st.kpi='';rendre()};
 document.getElementById('q').oninput=e=>{st.q=e.target.value;rendre()};
 document.querySelectorAll('#tcmd th[data-k]').forEach(th=>th.onclick=()=>{st.asc=st.k===th.dataset.k?!st.asc:false;st.k=th.dataset.k;rendre()});
-document.getElementById('toutimp').onclick=()=>{if(confirm('Marquer tous les BC de la liste comme imprimés ?')){aImprimer().forEach(l=>IMP.set(l.pdf,1));rendre()}};
+
 
 /* petits compteurs + à faire */
 (function(){
@@ -2399,7 +2380,7 @@ const prixPour=(n,nom)=>{const c=CEQ[n];if(!c)return null;const e=ASSO[nom];if(e
 // J le 11/11 : pour rattraper les prix de l'agenda, le montant que le sous-traitant a facturé pour la commande
 // une facture ne peut pas porter une commande créée après sa réception (n° lu par erreur dans une adresse, un tél...)
 const cmdsF=f=>(f.commandes||[]).filter(([n])=>!(DCMD[n]&&f.recu&&String(DCMD[n]).slice(0,10)>f.recu.slice(0,10)));
-const FACT_SST={};(D.factures||[]).filter(f=>!f.absent).forEach(f=>cmdsF(f).forEach(([n])=>{
+const FACT_SST={};(D.factures||[]).filter(f=>!f.absent&&!f.fournisseur).forEach(f=>cmdsF(f).forEach(([n])=>{
   const L=(FACT_SST[n]=FACT_SST[n]||[]), v={m:(f.montants||{})[n],num:f.numero,sst:f.sst_affiche||f.sst||f.nom||''};
   if(!L.some(w=>w.num&&w.num===v.num&&w.sst===v.sst&&w.m===v.m))L.push(v)}));
 function prixVue(){
@@ -2494,11 +2475,18 @@ function controleFacture(f){
     const solde=prix!=null&&mf!=null&&autres.length>0&&autres.every(g=>(g.montants||{})[n]!=null)&&Math.abs(mf+autres.reduce((t,g)=>t+g.montants[n],0)-prix)<1;
     const avantF=solde?[]:autres.filter(g=>(g.recu||'')<(f.recu||'')), avant=avantF.map(g=>g.numero||g.fichier);
     const rq=[];if(!rap)rq.push('pas de rapport');if(prix==null)rq.push('prix pas dans l\'agenda');if(!solde&&prix!=null&&mf!=null&&Math.abs(mf-prix)>=1)rq.push('facturé '+eur(mf)+' au lieu de '+eur(prix));if(avant.length)rq.push('déjà sur la facture '+avant.join(', '));
-    return {n,via,prix,mf,rap,rq,solde,avantF,statut:(x.pl||x.sst||{}).statut||s.statut||'',adresse:((RAP_N[n]||[])[0]||{}).adresse||s.commune||''}});
+    // 02/12 (Oussama ZARAI n° 11, « 3955+3960 3 900 ») : un montant commun à plusieurs commandes se compare à la somme de leurs prix
+    const grp=(f.groupes||[]).find(g=>g[0].includes(n));let grpOk=false;
+    if(grp){const ps=grp[0].map(m=>nom?prixEq(m,nom):(D.couts||{})[m]);grpOk=ps.every(q=>q!=null)&&Math.abs(ps.reduce((a,b)=>a+b,0)-grp[1])<1;   // gardien : un prix sur chacune
+      if(grpOk){const i=rq.indexOf('prix pas dans l\'agenda');if(i>=0)rq.splice(i,1)}rq.push('montant commun '+grp[0].join(' + ')+' : '+eur(grp[1]))}
+    return {n,via,prix,mf,rap,rq,solde,avantF,grp,grpOk,statut:(x.pl||x.sst||{}).statut||s.statut||'',adresse:((RAP_N[n]||[])[0]||{}).adresse||s.commune||''}});
+  // 02/12 : une facture de fournisseur de matériel n'a ni rapport ni prix d'agenda : rien à comparer, jamais conforme toute seule
+  if(f.fournisseur)return {nom,lignes:lignes.map(l=>({...l,rq:[],avantF:[]})),ag:0,ecart:null,pb:['facture de fournisseur (matériel)'],classe:'autre'};
   // écart : ligne par ligne quand la facture donne le montant de chaque commande, sinon total facture - prix agenda
   const ag=lignes.reduce((t,l)=>t+(l.prix||0),0), avecM=lignes.filter(l=>l.mf!=null);
-  const ecart=avecM.length?Math.round(avecM.filter(l=>l.prix!=null&&!l.solde).reduce((t,l)=>t+l.mf-l.prix,0)*100)/100:(f.ht!=null&&lignes.length?Math.round((f.ht-ag)*100)/100:null);
-  const horsL=avecM.length&&f.ht!=null?Math.round((f.ht-avecM.reduce((t,l)=>t+l.mf,0))*100)/100:0;
+  const eg=(f.groupes||[]).reduce((t,g)=>{const ls=lignes.filter(l=>g[0].includes(l.n));return ls.length===g[0].length&&!ls.some(l=>l.grpOk||l.prix==null)?t+g[1]-ls.reduce((a,l)=>a+l.prix,0):t},0);
+  const ecart=avecM.length?Math.round((avecM.filter(l=>l.prix!=null&&!l.solde).reduce((t,l)=>t+l.mf-l.prix,0)+eg)*100)/100:(f.ht!=null&&lignes.length?Math.round((f.ht-ag)*100)/100:null);
+  const horsL=avecM.length&&f.ht!=null?Math.round((f.ht-avecM.reduce((t,l)=>t+l.mf,0)-(f.groupes||[]).reduce((t,g)=>t+g[1],0))*100)/100:0;
   const pb=[];if(f.erreur||f.illisible)pb.push('PDF illisible');
   // même n° et même montant : la même facture envoyée 2 fois (2 mails), pas une double facturation
   const dbf=f.numero&&FAC.find(g=>g!==f&&g.numero===f.numero&&facSst(g)===nom&&((g.recu||'')<(f.recu||'')||(g.recu===f.recu&&g.fichier<f.fichier)));
@@ -2507,8 +2495,9 @@ function controleFacture(f){
   if(rempl)pb.push('remplacée par la version du '+fr((rempl.recu||'').slice(0,10)));
   const rempl2=!rempl&&remplacee(f);if(rempl2)pb.push('remplacée par la facture '+(rempl2.numero?'n° '+rempl2.numero+' ':'')+'reçue le '+fr((rempl2.recu||'').slice(0,10)));
   if(dbf)pb.push(dbf.ht===f.ht?'même facture reçue 2 fois (le '+fr((dbf.recu||'').slice(0,10))+')':'facture n° '+f.numero+' déjà reçue avec un autre montant');
+  if((f.deux_montants||[]).length)pb.push('montant à confirmer (deux montants sur une ligne)');   // gardien (02/12) : jamais conforme tant que la question est ouverte
   const lgE=lignes.filter(l=>l.rq.some(r=>/^facturé/.test(r))).length;if(lgE)pb.push(lgE+' ligne(s) à un autre prix');if(f.ht==null&&!f.erreur)pb.push('montant non trouvé');if(!lignes.length&&!f.erreur)pb.push(f.sans_pdf?'facture en lien : détail à ouvrir dans le mail':'aucune commande reconnue');if(horsL>=1)pb.push(eur(horsL)+' sur des lignes non reconnues');
-  const sr=lignes.filter(l=>!l.rap).length, sp=lignes.filter(l=>l.prix==null).length, dbl=lignes.filter(l=>l.rq.some(r=>/déjà/.test(r))).length;
+  const sr=lignes.filter(l=>!l.rap).length, sp=lignes.filter(l=>l.prix==null&&!l.grpOk).length, dbl=lignes.filter(l=>l.rq.some(r=>/déjà/.test(r))).length;
   if(sr)pb.push(sr+' sans rapport');if(dbl)pb.push(dbl+' déjà facturée(s)');if(sp)pb.push(sp+' sans prix agenda');if(ecart&&Math.abs(ecart)>=1&&!sp&&!lgE)pb.push('écart '+eur(ecart));
   // 19/11 (chantier « facturation des sous-traitants ») : une classe par facture, pour le bon à payer : conforme / écart de prix /
   // rapport manquant / autre à vérifier (illisible, aucune commande, prix absent de l'agenda, déjà facturée...)
@@ -2535,15 +2524,17 @@ function facturesVue(){
     +'On peut aussi déposer une facture (WhatsApp, papier scanné) dans <b>BC CLIENTS\\FACTURES SOUS-TRAITANTS</b>. Le robot y retrouve les commandes (n° Nexxio, n° de BC ou adresse) et compare au prix écrit dans l\'agenda et aux rapports Nexxio. Cliquer sur une facture pour le détail.';
   document.getElementById('tfc').innerHTML=r.length?r.map(x=>`<tr data-f="${esc(x.f.fichier)}" style="cursor:pointer"><td class="nw">${fr((x.f.recu||'').slice(0,10))}<span class="b2">${esc((x.f.expediteur||'déposée').split('@')[0])}</span></td>
     <td>${esc(x.f.sst_affiche?x.f.sst_affiche+' ('+x.nom+')':(x.nom||'?'))}${x.f.societe&&x.f.societe.toLowerCase()!==String(x.nom).toLowerCase()?`<span class="b2">${esc(x.f.societe)}</span>`:''}</td><td>${x.f.sans_pdf?`<b>${esc(x.f.numero||'facture')}</b>`:`<a href="${encodeURI('FACTURES SOUS-TRAITANTS/'+x.f.fichier)}" target="_blank" onclick="event.stopPropagation()">${esc(x.f.numero||x.f.fichier)}</a>`}<span class="b2">${x.f.date?'du '+fr(x.f.date)+' · ':''}${x.f.sans_pdf?'lien dans le mail · ':''}${x.f.lignes_ia?'lignes lues par l\'IA · ':''}${x.lignes.length} commande(s)</span></td>
-    <td class="num"><b>${x.f.ht!=null?eur(x.f.ht):'?'}</b></td><td class="num">${x.lignes.length?eur(x.ag):''}</td><td class="num">${x.ecart!=null?(x.lignes.some(l=>l.prix==null)?`<span class="tag" title="un prix manque dans l'agenda">${eur(x.ecart)} ?</span>`:`<b class="${Math.abs(x.ecart)>=1?'neg':''}">${eur(x.ecart)}</b>`):''}</td>
-    <td>${chipClasse(x.classe)} ${x.pb.map(p=>`<span class="chip warn">${esc(p)}</span>`).join(' ')}</td></tr>`).join('')
+    <td class="num"><b>${x.f.ht!=null?eur(x.f.ht):'?'}</b></td><td class="num">${x.lignes.length?eur(x.ag):''}</td><td class="num">${x.ecart!=null?(x.lignes.some(l=>l.prix==null&&!l.grpOk)?`<span class="tag" title="un prix manque dans l'agenda">${eur(x.ecart)} ?</span>`:`<b class="${Math.abs(x.ecart)>=1?'neg':''}">${eur(x.ecart)}</b>`):''}</td>
+    <td>${chipClasse(x.classe)} ${x.pb.map(p=>`<span class="chip warn">${esc(p)}</span>`).join(' ')}${(x.f.causes||[]).map(c=>`<span class="b2 cause">${esc(c.texte)}</span>`).join('')}</td></tr>`).join('')
     :`<tr><td colspan="7" class="vide">${FAC.length?'Aucune facture pour ces critères.':'Aucune facture lue pour l\'instant.'}</td></tr>`;
   document.querySelectorAll('#tfc tr[data-f]').forEach(tr=>tr.onclick=()=>{FSEL=FSEL===tr.dataset.f?'':tr.dataset.f;facturesVue()});
   const x=L.find(y=>y.f.fichier===FSEL);document.getElementById('fc-det').hidden=!x;
   if(x){document.getElementById('fc-dtitre').textContent='Facture '+(x.f.numero||x.f.fichier)+(x.nom?' · '+x.nom:'');
     document.getElementById('fc-dtag').textContent=(x.f.ht!=null?eur(x.f.ht)+' HT':'')+(x.f.ttc!=null?' · '+eur(x.f.ttc)+' TTC':'');
     document.getElementById('tfcd').innerHTML=x.lignes.length?x.lignes.map(l=>`<tr><td><b>${esc(l.n)}</b></td><td>${esc(l.via)} ${surete(l.via,x.f)?`<span class="chip warn">à vérifier : ${esc(surete(l.via,x.f))}</span>`:'<span class="chip ok">sûr</span>'}</td><td>${esc(l.adresse)}</td><td class="nw">${l.rap?fr(l.rap):'<span class="chip warn">aucun</span>'}</td><td>${esc(l.statut)}</td><td class="num">${l.mf!=null?eur(l.mf):''}</td>
-      <td class="num">${l.prix!=null?eur(l.prix):'<span class="chip warn">à mettre</span>'}</td><td>${l.rq.map(esc).join(', ')}</td></tr>`).join(''):'<tr><td colspan="8" class="vide">Aucune commande reconnue dans cette facture'+(x.f.sans_pdf?' (facture en lien dans le mail : seul le total est connu)':'')+' : à vérifier à la main.</td></tr>'}
+      <td class="num">${l.prix!=null?eur(l.prix):x.f.fournisseur||l.grpOk?'':'<span class="chip warn">à mettre</span>'}</td><td>${l.rq.map(esc).join(', ')}</td></tr>`).join(''):'<tr><td colspan="8" class="vide">Aucune commande reconnue dans cette facture'+(x.f.sans_pdf?' (facture en lien dans le mail : seul le total est connu)':'')+' : à vérifier à la main.</td></tr>';
+    document.getElementById('fc-cause').innerHTML=causeBloc(x);
+    document.querySelectorAll('#fc-cause [data-brf]').forEach(b=>b.onclick=()=>copier(b.parentNode.querySelector('textarea').value,b))}
   store.set('fc',{eq:se.value,et});
   bapVue(L,eq,P);rapprochementVue(L,eq,P);
 }
@@ -2552,8 +2543,8 @@ function facturesVue(){
 let RQSEL='';
 function rapprochementVue(L,eq,P){
   const G={};
-  L.filter(x=>x.nom&&!x.pb.some(p=>/même facture reçue 2 fois|^remplacée par/.test(p))).forEach(x=>{const g=(G[x.nom]=G[x.nom]||{c:{},d0:''});
-    x.lignes.forEach(l=>{const c=(g.c[l.n]=g.c[l.n]||{n:l.n,mf:0,sansM:false,fact:[],prix:l.prix,rap:l.rap,dansP:false});
+  L.filter(x=>x.nom&&!x.f.fournisseur&&!x.pb.some(p=>/même facture reçue 2 fois|^remplacée par/.test(p))).forEach(x=>{const g=(G[x.nom]=G[x.nom]||{c:{},d0:''});
+    x.lignes.forEach(l=>{const c=(g.c[l.n]=g.c[l.n]||{n:l.n,mf:0,sansM:false,fact:[],prix:l.prix,rap:l.rap,dansP:false,grpOk:l.grpOk});
       if(l.mf!=null)c.mf+=l.mf;else c.sansM=true;c.fact.push(x.f.numero||x.f.fichier);
       if(dansP((x.f.date||x.f.recu||'').slice(0,10),P))c.dansP=true;if(l.rap&&(!g.d0||l.rap<g.d0))g.d0=l.rap})});
   // commandes facturées par 2 sous-traitants différents
@@ -2565,7 +2556,7 @@ function rapprochementVue(L,eq,P){
       // J le 17/11 : NUANCE FACADE facture en plus de l'équipe du rapport (8 commandes) : « c'est normal, deux travaux », pas signalé
       if(!c.rap&&!/nuance/i.test(nom)){const a=[...new Set((RAP_N[c.n]||[]).map(r=>eqDe(r.par)))].filter(p=>p!==nom), o=parN[c.n].filter(p=>p!==nom);
         ap.push((a.length?'rapport fait par '+a.join(', '):'aucun rapport de cette équipe')+(o.length?' ; aussi facturée par '+o.join(', '):''))}
-      if(c.prix==null)ap.push('prix pas dans l\'agenda');else if(!c.sansM&&Math.abs(c.mf-c.prix)>=1)ap.push('facturé '+eur(c.mf)+' au lieu de '+eur(c.prix));
+      if(c.prix==null){if(!c.grpOk)ap.push('prix pas dans l\'agenda')}else if(!c.sansM&&Math.abs(c.mf-c.prix)>=1)ap.push('facturé '+eur(c.mf)+' au lieu de '+eur(c.prix));
       if(ap.length)voir.push({...c,ap})});
     // rapports de l'équipe depuis sa 1re commande facturée, sans facture lue
     const prem={};RAP.filter(r=>eqDe(r.par)===nom).forEach(r=>{if(!prem[r.n_nexxio]||r.date<prem[r.n_nexxio])prem[r.n_nexxio]=r.date});
@@ -2590,9 +2581,9 @@ function rapprochementVue(L,eq,P){
 // Seulement du texte : aucun mail n'est créé ni envoyé d'ici. Jamais de nom, d'adresse ni de téléphone (n° de commande seuls).
 // Un prix absent de l'agenda est à remplir par RMS : il n'est pas demandé au sous-traitant. Factures des 60 derniers jours,
 // ni payées ni validées en bon à payer.
-function brouillonCorrection(nom,L){
+function brouillonCorrection(nom,L,tout){
   const de=f=>`facture${f.numero?' n° '+f.numero:''}${f.date?' du '+fr(f.date):' reçue le '+fr((f.recu||'').slice(0,10))}`;
-  const blocs=L.filter(x=>x.classe!=='conforme'&&(x.f.recu||'').slice(0,10)>=jr(60)&&!BAP.get(x.f.fichier)&&!PAY.get(x.f.fichier)
+  const blocs=L.filter(x=>!x.f.fournisseur&&(x.classe!=='conforme'||(x.f.causes||[]).some(c=>c.q))&&(tout||(x.f.recu||'').slice(0,10)>=jr(60)&&!BAP.get(x.f.fichier)&&!PAY.get(x.f.fichier))
       &&!x.pb.some(p=>/même facture reçue 2 fois|^remplacée par/.test(p))).sort((a,b)=>(a.f.recu||'')<(b.f.recu||'')?-1:1).map(x=>{
     const pts=[];
     x.lignes.forEach(l=>{
@@ -2601,10 +2592,25 @@ function brouillonCorrection(nom,L){
       if(!l.solde&&!l.avantF.length&&l.prix!=null&&l.mf!=null&&l.mf-l.prix>=1)pts.push(`- Commande ${l.n} : facturée ${eur(l.mf)} HT, montant prévu ${eur(l.prix)} HT.`);
       if(!l.rap)pts.push(`- Commande ${l.n} : nous n'avons pas encore votre rapport d'intervention. Pouvez-vous nous l'envoyer ?`)});
     const hors=x.pb.find(p=>/sur des lignes non reconnues/.test(p));
-    if(hors)pts.push(`- ${hors.replace(' sur des lignes non reconnues','')} HT sans numéro de commande reconnu : pouvez-vous préciser à quelles commandes ils correspondent ?`);
+    // 02/12 : quand la cause est connue, seule la question qui a un sens est posée (rien pour une commande ancienne ou une lecture à vérifier)
+    if((x.f.causes||[]).length)x.f.causes.forEach(c=>{if(c.q)pts.push('- '+c.q)});
+    else if(hors)pts.push(`- ${hors.replace(' sur des lignes non reconnues','')} HT sans numéro de commande reconnu : pouvez-vous préciser à quelles commandes ils correspondent ?`);
     return pts.length?`Votre ${de(x.f)}${x.f.ht!=null?' ('+eur(x.f.ht)+' HT)':''} :\n${pts.join('\n')}`:''}).filter(Boolean);
   return blocs.length?{n:blocs.length,texte:`Objet : ${blocs.length>1?'Vos factures':'Votre facture'} à vérifier\n\nBonjour,\n\nNous avons contrôlé ${blocs.length>1?'vos dernières factures':'votre dernière facture'}. Quelques points sont à revoir :\n\n${blocs.join('\n\n')}\n\nMerci de nous répondre ou de nous envoyer une facture corrigée.\n\nCordialement,\nRMS BATIMENT`}:null;
 }
+// 02/12 (J : « Factures en écart ») : en tête du détail d'une facture : ce que dit la facture, ce que disent l'agenda et
+// les rapports, la différence, la cause probable, et le texte à copier quand une question au sous-traitant a un sens.
+// Rien n'est envoyé ; une commande trouvée par l'adresse n'est qu'une proposition, jamais rattachée.
+function causeBloc(x){
+  const C=x.f.causes||[];if(!C.length||x.f.ht==null)return '';
+  const att=Object.values(x.f.montants||{}).reduce((t,v)=>t+v,0)+(x.f.groupes||[]).reduce((t,g)=>t+g[1],0), reste=Math.round((x.f.ht-att)*100)/100;
+  const sansR=x.lignes.filter(l=>!l.rap).length, sansP=x.lignes.filter(l=>l.prix==null&&!l.grpOk).length;
+  const br=brouillonCorrection(x.nom,[x],true);
+  return `<div class="s" style="margin:0;padding:10px 16px 12px"><p style="margin:0 0 6px"><b>La facture</b> : ${eur(x.f.ht)} HT, dont ${eur(att)} rattachés à des commandes${Math.abs(reste)>=1?` · <b class="neg">différence ${eur(reste)}</b>`:''}.
+    ${x.f.fournisseur?'':`<br><b>Agenda et rapports</b> : ${eur(x.ag)} de prix sur les ${x.lignes.length} commande(s) citée(s)${sansP?`, ${sansP} sans prix`:''} ; ${sansR?sansR+' sans rapport':'un rapport sur chacune'}${x.ecart!=null&&!sansP&&Math.abs(x.ecart)>=1?` ; <b>écart avec ces prix : ${x.ecart>0?'+':''}${eur(x.ecart)}</b>`:''}.`}</p>
+    <p style="margin:0 0 4px"><b>Cause probable</b></p><ul style="margin:0 0 8px 18px;padding:0">${C.map(c=>`<li>${esc(c.texte)}</li>`).join('')}</ul>
+    ${br?`<details class="det brf"><summary>Brouillon au sous-traitant · à relire, rien n'est envoyé</summary><textarea readonly rows="8" style="width:100%;box-sizing:border-box">${esc(br.texte)}</textarea><button class="btn" data-brf="1">Copier le texte</button></details>`
+      :'<p class="sub" style="margin:0">Aucune question à poser au sous-traitant sur cette facture.</p>'}</div>`}
 // 13/11 (J) : bon à payer par sous-traitant. Une facture reçue 2 fois (même n°, même montant) ne compte qu'une fois.
 // 02/12 (veille : « sst / fac : page très longue », 25 233 px sur téléphone, dont 21 589 de bon à payer) : sur téléphone, les
 // factures de chaque sous-traitant sont repliées sous son nom et ses totaux ; ce qui est ouvert le reste quand la liste se
@@ -3296,7 +3302,7 @@ function allerA(c){const f=document.getElementById('fiche');if(f)f.hidden=true;
 const OUEST=[
   ['Ce que je dois faire aujourd’hui','Exploitation : les quatre cartes','exploitation'],
   ['Une commande précise (n° Nexxio, n° de BC, adresse, locataire, équipe)','Le champ « Rechercher partout » en haut, puis la fiche','rech'],
-  ['BC reçus, rouges et orange, journal, à imprimer, blocages et corrections','Exploitation › Détails','det'],
+  ['BC reçus, rouges et orange, journal, blocages et corrections','Exploitation › Détails','det'],
   ['Commandes à planifier, rendez-vous passés sans rapport','Planning et facturation › les tuiles du haut','pla:aplan'],
   ['Chantiers du jour, relances des bailleurs','Planning et facturation (en tête)','planning'],
   ['Rapports reçus à facturer, factures à relancer','Planning et facturation › À facturer','pla:fact'],
