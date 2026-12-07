@@ -2078,12 +2078,14 @@ function factBloc(n,pl){if(!pl||!((+pl.rapports||0)>0)||!((+pl.restant||0)>0))re
   const g=(D.logements||{})[n]||{}, L=g.lignes||[];
   if(!L.length)return `<div class="s"><h4>Préparer la facture</h4><span class="b2">Lignes du BC non lues (BC absent ou format inconnu) : à reprendre dans Nexxio.</span></div>`;
   const tot=L.reduce((t,l)=>t+(+l.montant||0),0), ec=tot-(+pl.restant||0), ok=Math.abs(ec)<1;
+  // J le 07/12 (case « Orange si pas métré ») : BC sans prix = pas d'écart ; orange seulement si Nexxio est resté au montant saisi
+  const sp=!!g.sans_prix, saisi=sp?+(((D.lignes||[]).filter(x=>x.n_nexxio===n&&+x.ht>0).pop()||{}).ht)||0:0, pasMetre=sp&&saisi>0&&Math.abs(saisi-(+pl.restant||0))<1;
   return `<div class="s" id="factb"><h4>Préparer la facture</h4>
     <div class="wrap"><table><thead><tr><th>Code</th><th>Libellé</th><th class="num">Qté</th><th>Unité</th><th class="num">Prix unitaire</th><th class="num">Montant HT</th></tr></thead><tbody>${L.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.libelle)}</td><td class="num">${l.qte==null?'':esc(String(l.qte).replace('.',','))}</td><td>${esc(l.unite)}</td><td class="num">${l.pu==null?'':eur(l.pu)}</td><td class="num">${l.montant==null?'':eur(l.montant)}</td></tr>`).join('')}</tbody></table></div>
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px"><b>Total HT du BC : ${eur(tot)}</b><span>Restant à facturer (Nexxio) : ${eur(pl.restant)}</span>
-      <span class="chip ${ok?'ok':'warn'}">${ok?'Pas d’écart':'Écart '+(ec>0?'+':'')+eur(ec)}</span>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px"><b>${sp?'BC sans prix':'Total HT du BC : '+eur(tot)}</b><span>Restant à facturer (Nexxio) : ${eur(pl.restant)}</span>
+      <span class="chip ${sp?(pasMetre?'warn':'info'):ok?'ok':'warn'}">${sp?(pasMetre?'Pas encore métré':'Montant selon métré (Nexxio)'):ok?'Pas d’écart':'Écart '+(ec>0?'+':'')+eur(ec)}</span>
       <button class="btn prim" id="fact-copie">Copier pour Nexxio</button></div>
-    <span class="b2">${ok?'Les lignes du BC correspondent au restant à facturer.':'Les lignes du BC ne font pas le restant à facturer : une partie est peut-être déjà facturée, ou le restant est faux dans Nexxio. Regarde avant de facturer.'} Le texte copié : code, libellé, quantité, unité, prix unitaire, séparés par des tabulations. Rien n’est créé par le robot : tu colles et tu valides dans Nexxio.</span></div>`}
+    <span class="b2">${sp?(pasMetre?'La commande est restée au montant saisi ('+eur(saisi)+', quantités par défaut) : ajuste les quantités dans Nexxio après métré avant de facturer.':'Le BC ne donne pas de prix : le montant à facturer est celui de Nexxio, après métré.'):ok?'Les lignes du BC correspondent au restant à facturer.':'Les lignes du BC ne font pas le restant à facturer : une partie est peut-être déjà facturée, ou le restant est faux dans Nexxio. Regarde avant de facturer.'} Le texte copié : code, libellé, quantité, unité, prix unitaire, séparés par des tabulations. Rien n’est créé par le robot : tu colles et tu valides dans Nexxio.</span></div>`}
 function lierFact(n){const b=document.getElementById('fact-copie');if(!b)return;b.onclick=()=>{const t=factTexte(n);
   const fin=()=>{b.textContent='Copié';setTimeout(()=>b.textContent='Copier pour Nexxio',2000)};
   try{navigator.clipboard.writeText(t).then(fin,()=>{prompt('Copier :',t)})}catch(e){prompt('Copier :',t)}}}
