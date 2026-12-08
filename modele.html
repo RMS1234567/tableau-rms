@@ -1814,6 +1814,7 @@ function lmhLignes(){const L=(D.extranet_lmh||{}).dossiers||[];
     if(n&&(prog||(prgm&&!d.rdv_nexxio))&&(finie||CMDFINIE(n))){
       voir=(finie?'Finie dans Nexxio ('+d.statut_nexxio+')':'Rapport reçu dans Nexxio')+' : encore « '+(prog?'à programmer':'programmée')+' » chez LMH';c=''}
     else if(d.rdv_ecart){voir='RDV différent : '+d.rdv_ecart;c=''}   // J le 26/11 (5301, « Nexxio fait foi ») : info, plus une alerte
+    else if(d.sans_bc&&!n){voir=d.sans_bc;c='bad'}   // 08/12 (CO1126L8000424) : commande LMH sans BC reçu ni commande Nexxio
     else if(prog&&n&&d.rdv_nexxio){voir='RDV déjà dans Nexxio le '+fr(d.rdv_nexxio)+' : à programmer sur l’Extranet';c='warn'}
     else if(prog&&n){voir='À programmer : pas de RDV dans Nexxio';c='warn'}
     else if(prog){voir='À programmer';c='warn'}
