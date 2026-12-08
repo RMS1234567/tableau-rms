@@ -1685,6 +1685,9 @@ function extranetLignes(){
     else if(S0.startsWith('livraison accept')){k=fac?'ok':'fact';a=fac?(fac==='oui'?'Facturée':'Facturée le '+fr(fac)+(fx[0]?' (n° '+fx[0].num+', '+(fx[0].reglee||'').toLowerCase()+')':'')):'Livraison acceptée : à facturer';c='ok'}
     else if(S0.startsWith('livr')){k='att';a='Livrée : attente de la réception par Alliade';c=''}
     else if(rap){k='liv';a='Rapport reçu le '+fr(rap)+' : à livrer sur l\'Extranet';c='warn'}
+    // 08/12 (G26513 / 4898) : commande annulée dans Nexxio : le dire, au lieu de « Pas trouvée »
+    else if(!n&&(D.annulees||[]).some(x=>nb(x.n_bc).includes(r))){const x=(D.annulees||[]).find(x=>nb(x.n_bc).includes(r));
+      k='pb';a=x.statut+' dans Nexxio ('+x.n_nexxio+'), encore « '+(e.statut||'')+' » sur l\'Extranet';c='warn'}
     else if(!n){k='pb';a='Pas trouvée dans Nexxio';c='bad'}
     // J le 08/12 (5133, « Non, plus de rappel ») : rapport reçu ou commande finie, plus de RDV à saisir ni à prendre
     else if(!rdvExt&&CMDFINIE(n)){k='att';a=STFINI(STNX(n))?'Finie dans Nexxio ('+STNX(n)+')':'Rapport reçu dans Nexxio';c=''}
@@ -2070,6 +2073,7 @@ function fiche(n){const o=NX[n];if(!o)return;__fi=n;recentAjout(n);const pl=o.pl
     ${suivBloc(n)}
     ${filActivite(n,o,x)}
     ${rdvLoc(n,pl)}
+    ${alliadeBloc(n)}
     ${factBloc(n,pl)}
     ${accesBloc(n)}${propBloc(n)}
     ${planifBloc(n,pl,s)}${waBloc(n,pl)}${waCreneauBloc(n,pl)}
@@ -2097,15 +2101,28 @@ function planEtat(n){const d=planDem(n), a=(D.actions||{})['plan:'+n], ts=+(()=>
 /* 17/11 (chantier « Préparation de la facturation client ») : pour une commande « rapport reçu, à facturer », la fiche montre les lignes
    du BC (code, libellé, quantité, unité, prix unitaire, montant), le total HT, l'écart avec le restant à facturer de Nexxio et un bouton
    « Copier pour Nexxio ». Aucune facture n'est créée par le robot : J colle et valide lui-même dans Nexxio. Jamais de prix dans un libellé. */
+/* règle 22 (J, 08/12), étape 1 : lignes de l'Extranet Alliade comparées à Nexxio. Affichage seulement. */
+function alliadeBloc(n){const a=(D.alliade_modifs||{})[n];if(!a)return '';
+  const titre='<div class="s"><h4>Alliade : lignes de l’Extranet</h4>', excl=a.exclue?`<span class="chip info">${esc(a.exclue)}</span> `:'';
+  if(a.etat==='doute')return `${titre}${excl}<span class="b2">Comparaison impossible : ${esc(a.raison)}. Rien changé.</span></div>`;
+  const q=v=>v==null?'?':esc(String(v).replace('.',','));
+  const l=(quoi,x,qte,montant)=>`<tr><td>${quoi}</td><td>${esc(x.code)}</td><td>${esc(x.libelle||'')}</td><td class="num">${qte}</td><td class="num">${montant}</td></tr>`;
+  const L=(a.ajouter||[]).map(x=>l('À ajouter',x,q(x.qte)+' '+esc(x.unite||''),x.montant==null?'':eur(x.montant)))
+    .concat((a.retirer||[]).map(x=>l('À retirer',x,q(x.qte),'')),(a.quantites||[]).map(x=>l('Quantité',x,'Nexxio '+q(x.nx)+' → Extranet '+q(x.ex),'')));
+  return `${titre}${excl}<span class="chip ${a.etat==='ecart'&&!a.exclue?'warn':'info'}">${a.etat==='meme_total'?'Même total, lignes différentes':'Écart avec Nexxio'}</span> <b>${esc(a.phrase)}</b>
+    ${L.length?`<div class="wrap"><table><thead><tr><th></th><th>Code</th><th>Libellé</th><th class="num">Qté</th><th class="num">Montant HT</th></tr></thead><tbody>${L.join('')}</tbody></table></div>`:''}
+    <span class="b2">${a.quantites_lues?'':'Quantités Nexxio non lues sur cette commande. '}Comparaison seulement : le robot ne change rien. Lu le ${fr((a.lu||'').slice(0,10))}.</span></div>`}
+function alliadeRappel(n){const a=(D.alliade_modifs||{})[n];if(!a||a.etat!=='ecart')return '';
+  return `<span class="b2"><span class="chip warn">Alliade</span> total Extranet ${eur(a.ht_ex)} HT, Nexxio ${eur(a.ht_nx)} HT : regarde « Alliade : lignes de l’Extranet » avant de facturer.</span>`}
 function factTexte(n){const g=(D.logements||{})[n]||{};const L=g.lignes||[];
   return L.map(l=>[l.code,l.libelle,l.qte,l.unite,l.pu].map(v=>v==null?'':String(v).replace('.',',')).join('\t')).join('\n')}
 function factBloc(n,pl){if(!pl||!((+pl.rapports||0)>0)||!((+pl.restant||0)>0))return '';
   const g=(D.logements||{})[n]||{}, L=g.lignes||[];
-  if(!L.length)return `<div class="s"><h4>Préparer la facture</h4><span class="b2">Lignes du BC non lues (BC absent ou format inconnu) : à reprendre dans Nexxio.</span></div>`;
+  if(!L.length)return `<div class="s"><h4>Préparer la facture</h4>${alliadeRappel(n)}<span class="b2">Lignes du BC non lues (BC absent ou format inconnu) : à reprendre dans Nexxio.</span></div>`;
   const tot=L.reduce((t,l)=>t+(+l.montant||0),0), ec=tot-(+pl.restant||0), ok=Math.abs(ec)<1;
   // J le 07/12 (case « Orange si pas métré ») : BC sans prix = pas d'écart ; orange seulement si Nexxio est resté au montant saisi
   const sp=!!g.sans_prix, saisi=sp?+(((D.lignes||[]).filter(x=>x.n_nexxio===n&&+x.ht>0).pop()||{}).ht)||0:0, pasMetre=sp&&saisi>0&&Math.abs(saisi-(+pl.restant||0))<1;
-  return `<div class="s" id="factb"><h4>Préparer la facture</h4>
+  return `<div class="s" id="factb"><h4>Préparer la facture</h4>${alliadeRappel(n)}
     <div class="wrap"><table><thead><tr><th>Code</th><th>Libellé</th><th class="num">Qté</th><th>Unité</th><th class="num">Prix unitaire</th><th class="num">Montant HT</th></tr></thead><tbody>${L.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.libelle)}</td><td class="num">${l.qte==null?'':esc(String(l.qte).replace('.',','))}</td><td>${esc(l.unite)}</td><td class="num">${l.pu==null?'':eur(l.pu)}</td><td class="num">${l.montant==null?'':eur(l.montant)}</td></tr>`).join('')}</tbody></table></div>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px"><b>${sp?'BC sans prix':'Total HT du BC : '+eur(tot)}</b><span>Restant à facturer (Nexxio) : ${eur(pl.restant)}</span>
       <span class="chip ${sp?(pasMetre?'warn':'info'):ok?'ok':'warn'}">${sp?(pasMetre?'Pas encore métré':'Montant selon métré (Nexxio)'):ok?'Pas d’écart':'Écart '+(ec>0?'+':'')+eur(ec)}</span>
