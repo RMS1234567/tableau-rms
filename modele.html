@@ -891,6 +891,40 @@ body.imprime-releve #p-sst #releve th{color:inherit;border-bottom:1px solid var(
 #fiche .s>h4::before{content:"";width:9px;height:9px;border-radius:3px;background:var(--k);flex:none}
 #fiche .s .btn:not(.prim),#fiche .s .bt:not(.p){color:var(--k);border-color:color-mix(in srgb,var(--k) 36%,var(--line));background:color-mix(in srgb,var(--k) 10%,var(--card));font-weight:650}
 #fiche .s .btn:not(.prim):hover,#fiche .s .bt:not(.p):hover{color:var(--k);border-color:var(--k);background:color-mix(in srgb,var(--k) 20%,var(--card))}
+/* 08/12 (J : « le texte est dur à lire », « Oui, mais plus contrasté », puis « JE VEUX ENCORE PLUS DE CONTRASTE ») : titres en bandeau
+   plein, texte noir (ou blanc) pur, 14 px au moins, traits et bords nets, texte à 7:1 ; seules les alertes en couleurs vives */
+#fiche{--ink:#000000;--muted:#2c2b27;--faint:#2c2b27;--line:#8a877d;--accent:#17389a;--accent2:#17389a;--orange:#743300;--orange-bg:#ffdf9e;--rouge:#8c0f0f;--vert:#0a4f24;--glh:#1e3a8a;--fort-bg:#d5e0ff;--fort-b:#17389a;--pe-info:#c3d3ff;--pe-warn:#ffdf9e;--pe-ok:#c2ecd0}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) #fiche{--ink:#ffffff;--muted:#e6e4dc;--faint:#e6e4dc;--line:#76736a;--accent:#bccdff;--accent2:#bccdff;--orange:#ffd25c;--orange-bg:#3d2c00;--rouge:#ffadad;--vert:#86f2ad;--glh:#a8c0f8;--inli:#c0abff;--fort-bg:#2b3a6b;--fort-b:#bccdff;--pe-info:#2b3a6b;--pe-warn:#4d3800;--pe-ok:#14452a}}
+:root[data-theme="dark"] #fiche{--ink:#ffffff;--muted:#e6e4dc;--faint:#e6e4dc;--line:#76736a;--accent:#bccdff;--accent2:#bccdff;--orange:#ffd25c;--orange-bg:#3d2c00;--rouge:#ffadad;--vert:#86f2ad;--glh:#a8c0f8;--inli:#c0abff;--fort-bg:#2b3a6b;--fort-b:#bccdff;--pe-info:#2b3a6b;--pe-warn:#4d3800;--pe-ok:#14452a}
+#fiche .in{color:var(--ink);border:2px solid var(--line)}
+#fiche .s{--k:var(--ton);--kb:#17389a;border:2px solid var(--line);border-radius:12px;margin:16px 14px 0;line-height:1.55;font-size:16px;color:var(--ink)}
+#fiche .s:last-child{margin-bottom:16px}
+#fiche .s>h4,#fiche .s>details>summary{font-size:19px;font-weight:800;font-family:var(--titre);margin:0 0 12px;padding:9px 14px;border-radius:8px;background:var(--kb);color:#fff}
+#fiche .s>details>summary h4,#fiche .s>details>summary .tag{margin:0;color:#fff}
+#fiche .s>details>summary h4{font-size:19px;font-weight:800}
+#fiche .s>h4::before{content:none}
+#fiche .g+.s:not([id]),#fiche .s.planif,#fiche .s.rdvloc,#fiche .s.wa,#fiche #accesb{--k:var(--t-planning);--kb:#005f68}
+#fiche .s.fact,#fiche #factb{--k:var(--vert);--kb:#0f6130}#fiche #suivb{--k:var(--orange);--kb:#8f3d00}#fiche #propb{--k:var(--rouge);--kb:#a80f17}
+#fiche #bcexp,#fiche .s.note{--k:var(--t-exploitation);--kb:#17389a}#fiche .s:has(>details.fil){--k:var(--t-chiffres);--kb:#2c3a52}
+#fiche .s .btn:not(.prim),#fiche .s .bt:not(.p),#fiche .s .btn:not(.prim):hover,#fiche .s .bt:not(.p):hover{color:var(--ink);border:2px solid var(--k);font-weight:700}
+#fiche .g{border-bottom:2px solid var(--line)}
+#fiche .g div{font-weight:600;font-size:16px;color:var(--ink);box-shadow:inset -1px -1px 0 var(--line),inset 1px 1px 0 var(--line)}
+#fiche .g small{color:var(--muted);font-weight:600;font-size:14px}
+#fiche .g div.fort{font-weight:800;font-size:24px;font-variant-numeric:tabular-nums;background:var(--fort-bg);box-shadow:inset 0 0 0 2px var(--fort-b)}
+#fiche .appel>span{font-size:14px}#fiche .b2,#fiche .s .tag,#fiche .s small,#fiche .s label,#fiche .chip{font-size:14px;line-height:1.55}
+#fiche .b2,#fiche .s .tag,#fiche .s small,#fiche .s label{color:var(--muted)}
+#fiche .s .tag a,#fiche .s .b2 a{color:var(--accent)}
+#fiche .s>details>summary .tag{color:#fff}
+#fiche .bai,#fiche .btn,#fiche .bt,#fiche .chip,#fiche .g .pill,#fiche .g div span{font-size:14px}
+#fiche .btn.prim,#fiche .bt.p{background:var(--accent);border-color:var(--accent);color:var(--sur-badge);font-weight:700}
+#fiche textarea,#fiche input:not([type=checkbox]):not([type=radio]),#fiche select{border:2px solid var(--line);color:var(--ink)}
+#fiche input::placeholder,#fiche textarea::placeholder{color:var(--muted);opacity:1}
+#fiche .filul{border-left:3px solid var(--line)}#fiche .filul li{padding:5px 0;line-height:1.55;font-size:15px;color:var(--ink)}#fiche .fd{color:var(--ink);font-weight:700}
+#fiche .frise{border-bottom:2px solid var(--line)}#fiche .frise div{font-size:14px;color:var(--ink)}#fiche .frise b{font-size:14px;font-weight:800}
+#fiche .frise .ici{color:var(--orange);font-weight:700}
+#fiche .pe,#fiche .pe *{color:var(--ink);font-weight:700;font-size:16px}#fiche .pe{border-bottom:2px solid var(--line);background:var(--pe-info)}
+#fiche .pe.warn{background:var(--pe-warn)}#fiche .pe.ok{background:var(--pe-ok)}
+@media (max-width:700px){#fiche .in{border:0}#fiche .s{margin:14px 8px 0;padding:12px}#fiche .g div.fort{font-size:22px}#fiche .s>h4,#fiche .s>details>summary,#fiche .s>details>summary h4{font-size:19px}}
 @media (max-width:700px){:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) .card>h2{padding:15px 14px 12px;font-size:15.5px}:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) .kpi b{margin:6px 0 4px;padding:1px 9px}}
 </style></head><body>
 <div class="app">
@@ -2146,7 +2180,7 @@ function lierBlocBC(){lierDiag();const g=document.getElementById('bcexp-go');if(
     et.innerHTML='<span class="chip info">Envoyée</span> « '+esc(t)+' » : réponse au prochain passage du robot (quelques minutes)'}}
 function ficheBC(nbc){const l=[...L].reverse().find(x=>x.n_bc===nbc)||{};if(l.n_nexxio&&NX[l.n_nexxio]){fiche(l.n_nexxio);if(document.getElementById('bcexp'))return}
   document.getElementById('fichein').innerHTML=`<h3><span>BC ${esc(nbc)} ${bai(l.bailleur||'')}</span><button class="btn" id="ffermer">Fermer</button></h3>
-    ${l.motif?`<div class="s"><h4>Note du robot</h4>${esc(l.motif)}</div>`:''}${blocBC(nbc)}`;
+    ${l.motif?`<div class="s note"><h4>Note du robot</h4>${esc(l.motif)}</div>`:''}${blocBC(nbc)}`;
   lierBlocBC();const f=document.getElementById('fiche');f.hidden=false;document.getElementById('ffermer').onclick=()=>f.hidden=true;f.onclick=e=>{if(e.target===f)f.hidden=true}}
 // 20/11 (J : briques plus lisibles et connectées) : en tête de chaque fiche, « Prochaine étape » : ce qu'il reste à faire sur CETTE commande, déduit des mêmes listes
 // que l'accueil et le Planning (à planifier, rapport manquant, à facturer, facture impayée).
@@ -2164,12 +2198,12 @@ function prochaineEtape(n,pl){pl=pl||{};const ap=aPlanifier().some(x=>x.n_nexxio
 function fiche(n){const o=NX[n];if(!o)return;__fi=n;recentAjout(n);const pl=o.pl||{},s=o.sst||{},b=o.bc||{},dvx=o.dv||{},x=Object.assign({},dvx,b,s,pl);
   if(!pl.statut&&!s.statut&&b.nx&&b.nx.statut)x.statut=b.nx.statut;   // 08/12 : annulée : le statut Nexxio, pas celui du journal
   const cout=D.couts&&D.couts[n]!=null?D.couts[n]:null, ht=x.ht!=null&&x.ht!==''?+x.ht:null;
-  const c=(l,v)=>v||v===0?`<div><small>${l}</small>${v}</div>`:'';
+  const c=(l,v,k)=>v||v===0?`<div${k?` class="${k}"`:''}><small>${l}</small>${v}</div>`:'';   // « fort » : chiffres à voir d'abord
   document.getElementById('fichein').innerHTML=`<h3><span>${o.dv&&!o.pl&&!o.sst?'Devis':'Commande'} ${esc(n)} ${bai(x.client||x.bailleur)}</span><button class="btn" id="ffermer">Fermer</button></h3>${o.pl||o.sst||o.bc?frise(n,s,b,pl):''}${prochaineEtape(n,pl)}
     <div class="g">${c('N° BC',esc(x.n_bc||x.n_devis))}${c('Statut',esc(x.statut))}${c('Commune',esc(x.commune))}
-    ${c('Montant HT',ht!=null?eur(ht):'')}${c('Payé au sous-traitant',cout!=null?eur(cout):'')}${c('Marge',cout!=null&&ht!=null?`<b class="${ht-cout<0?'neg':''}">${eur(ht-cout)}</b> (${pct((ht-cout)/ht)})`:'')}
-    ${c('Commandée le',fr(s.date||b.jour))}${c('RDV',esc(pl.rdv))}${c('Rapports',pl.rapports!=null?pl.rapports:'')}
-    ${c('Restant à facturer',pl.restant!=null?eur(pl.restant):'')}${c('Facturée le',fr(s.facturee))}${c('Pilote',esc(pl.pilote||x.pilote))}
+    ${c('Montant HT',ht!=null?eur(ht):'','fort')}${c('Payé au sous-traitant',cout!=null?eur(cout):'')}${c('Marge',cout!=null&&ht!=null?`<b class="${ht-cout<0?'neg':''}">${eur(ht-cout)}</b> (${pct((ht-cout)/ht)})`:'')}
+    ${c('Commandée le',fr(s.date||b.jour))}${c('RDV',esc(pl.rdv),'fort')}${c('Rapports',pl.rapports!=null?pl.rapports:'')}
+    ${c('Restant à facturer',pl.restant!=null?eur(pl.restant):'','fort')}${c('Facturée le',fr(s.facturee))}${c('Pilote',esc(pl.pilote||x.pilote))}
     ${c('Sous-traitant(s)',s.sst&&Object.keys(s.sst).length?Object.entries(s.sst).map(([k,v])=>esc(k)+' · '+eur(v)).join('<br>'):'')}${c('Délai du BC',fr(b.fin))}${c('Contrôle robot',b.risque?pill(b.risque):'')}</div>
     ${(o.ag||[]).length?`<div class="s"><h4>Agenda</h4>${o.ag.sort((a,b)=>a.debut<b.debut?-1:1).map(e=>`<div>${fr(e.debut.slice(0,10))} ${esc(e.debut.slice(11,16))} · <b>${esc(e.equipe)}</b>${e.prix?' · '+eur(e.prix):''}<span class="b2">${esc(e.lieu)}${e.note?' · '+esc(e.note):''}</span></div>`).join('')}</div>`:''}
     ${suivBloc(n)}
@@ -2179,7 +2213,7 @@ function fiche(n){const o=NX[n];if(!o)return;__fi=n;recentAjout(n);const pl=o.pl
     ${factBloc(n,pl)}
     ${accesBloc(n)}${propBloc(n)}
     ${planifBloc(n,pl,s)}${waBloc(n,pl)}${waCreneauBloc(n,pl)}
-    ${b.motif?`<div class="s"><h4>Note du robot</h4>${esc(b.motif)}</div>`:''}${b.n_bc&&(['rouge','orange'].includes(b.risque)||/reprendre/i.test(b.statut||'')||(D.actions||{})['dem:'+b.n_bc])?blocBC(b.n_bc):''}
+    ${b.motif?`<div class="s note"><h4>Note du robot</h4>${esc(b.motif)}</div>`:''}${b.n_bc&&(['rouge','orange'].includes(b.risque)||/reprendre/i.test(b.statut||'')||(D.actions||{})['dem:'+b.n_bc])?blocBC(b.n_bc):''}
     <div class="s">${b.pdf?pdfA(b.pdf,'Voir le BC (PDF)')+' · ':''}<a href="https://rmsbatiment.app.nexxio.fr/main/item?order_number=${encodeURIComponent(n)}" target="_blank">Ouvrir dans Nexxio</a>${agendaUrl(n,pl,x)?` · <a class="btn" href="${esc(agendaUrl(n,pl,x))}" target="_blank" title="Ouvre Google Agenda avec l'événement rempli comme le bouton de Nexxio : choisir l'agenda du sous-traitant puis Enregistrer">Ajouter à l'agenda</a>`:''}</div>`;
   lierRdvLoc(n);lierSuiv(n);lierFact(n);lierProp(n);lierAlliade(n);lierPlanif(n);lierWa(n);lierWac(n);lierBlocBC();
   const f=document.getElementById('fiche');f.hidden=false;document.getElementById('ffermer').onclick=()=>f.hidden=true;f.onclick=e=>{if(e.target===f)f.hidden=true}}
@@ -2238,7 +2272,7 @@ function factTexte(n){const g=(D.logements||{})[n]||{};const L=g.lignes||[];
   return L.map(l=>[l.code,l.libelle,l.qte,l.unite,l.pu].map(v=>v==null?'':String(v).replace('.',',')).join('\t')).join('\n')}
 function factBloc(n,pl){if(!pl||!((+pl.rapports||0)>0)||!((+pl.restant||0)>0))return '';
   const g=(D.logements||{})[n]||{}, L=g.lignes||[];
-  if(!L.length)return `<div class="s"><h4>Préparer la facture</h4>${alliadeRappel(n)}<span class="b2">Lignes du BC non lues (BC absent ou format inconnu) : à reprendre dans Nexxio.</span></div>`;
+  if(!L.length)return `<div class="s fact"><h4>Préparer la facture</h4>${alliadeRappel(n)}<span class="b2">Lignes du BC non lues (BC absent ou format inconnu) : à reprendre dans Nexxio.</span></div>`;
   const tot=L.reduce((t,l)=>t+(+l.montant||0),0), ec=tot-(+pl.restant||0), ok=Math.abs(ec)<1;
   // J le 07/12 (case « Orange si pas métré ») : BC sans prix = pas d'écart ; orange seulement si Nexxio est resté au montant saisi
   const sp=!!g.sans_prix, saisi=sp?+(((D.lignes||[]).filter(x=>x.n_nexxio===n&&+x.ht>0).pop()||{}).ht)||0:0, pasMetre=sp&&saisi>0&&Math.abs(saisi-(+pl.restant||0))<1;
