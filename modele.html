@@ -1318,7 +1318,7 @@ function rendre(){
     return (x<y?-1:x>y?1:0)*(st.asc?1:-1)||((b.n_nexxio||'')>(a.n_nexxio||'')?1:-1)});
   const vus=tout?r:r.slice(0,MAXL);
   document.getElementById('tb').innerHTML=vus.length?vus.map(l=>{const alerte=l.risque==='rouge'||l.risque==='orange';
-    const nx=l.nx?`<b>${l.nx.rapports?'Rapport reçu : à facturer':esc(l.nx.statut)}</b>${l.nx.rdv?' · RDV '+esc(l.nx.rdv):''}`:'';
+    const nx=l.nx?`<b>${l.nx.rapports&&l.nx.restant>0&&!FACT.get(l.n_nexxio)?'Rapport reçu : à facturer':esc(l.nx.statut)}</b>${l.nx.rdv?' · RDV '+esc(l.nx.rdv):''}`:'';
     return `<tr class="${FAIT(l)&&alerte?'traite':''}">
     <td class="nw">${jm(l.jour)}<span class="b2">${esc(l.heure)}</span></td>
     <td>${pill(l.risque)}${l.statut&&l.statut!=='Classé'?`<span class="b2">${esc(l.statut)}</span>`:''}${alerte?(AUTO(l)?`<span class="chip ok" title="Mis à jour tout seul depuis Nexxio">${esc(AUTO(l))}</span>`:`<label class="ok-box"><input type="checkbox" data-ok="${esc(l.n_bc)}" ${FAIT(l)?'checked':''}> traité</label>`):''}</td>
@@ -1542,7 +1542,7 @@ function planning(){
     // 15/11 (rétrospective) : une commande avec rapport n'est plus « à planifier » (déjà comptée à facturer, ou facturée)
     const rPlan=sansRdv.filter(x=>!fa.has(x.n_nexxio)&&!(x.rapports>0)), rCours=P.filter(x=>['Planifiée','Planifié','En cours'].includes(x.statut)&&!x.rapports&&!fa.has(x.n_nexxio));
     const parts=[['À planifier',som(rPlan),rPlan.length,'var(--orange)',`dont ${e0(som(rPlan.filter(x=>!(dcmd(x)&&dcmd(x)<jr(90)))))} de moins de 3 mois`],
-      ['Chantiers en cours',som(rCours),rCours.length,'var(--accent)',`${rCours.filter(x=>x.rdv_iso&&x.rdv_iso.slice(0,10)>=today).length} RDV à venir · ${rCours.filter(x=>x.rdv_iso&&x.rdv_iso.slice(0,10)<today).length} RDV passés sans rapport`],
+      ['Chantiers en cours',som(rCours),rCours.length,'var(--accent)',`${rCours.filter(x=>x.rdv_iso&&x.rdv_iso.slice(0,10)>=today).length} RDV à venir · ${retard.length} RDV passés sans rapport`],
       ['À facturer',som(aF),aF.length,'var(--vert)','rapport reçu']], tot0=parts.reduce((s,p)=>s+p[1],0), tot=tot0||1;
     document.getElementById('proul').innerHTML=`<div class="card" style="padding:12px 14px">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><b>Roulement en CA (HT, restant à facturer)</b><span class="tag">Total ${e0(tot0)}</span></div>
@@ -1693,7 +1693,11 @@ function lmhLignes(){const L=(D.extranet_lmh||{}).dossiers||[];
     devis=/devis/i.test(d.categorie||''),prog=d.etape==='CMDENV'&&!devis,prgm=d.etape==='RDVPRO',n=d.n_nexxio||'';   // un devis préalable à programmer a son propre filtre, hors du compte « à programmer »
     const lib=d.etape==='CMDENV'?(devis?'Devis préalable à programmer':'À programmer'):prgm?'Programmée':(d.sous_etape_lib||d.etape||'');
     let voir='',c='';
-    if(d.rdv_ecart){voir='RDV différent : '+d.rdv_ecart;c=''}   // J le 26/11 (5301, « Nexxio fait foi ») : info, plus une alerte
+    // audit du 08/12 (5286 facturée, « à programmer : pas de RDV ») : commande finie ou avec rapport, on le dit au lieu de demander un RDV
+    const finie=/termin|réceptionn|factur|cl[oô]tur|annul/i.test(d.statut_nexxio||'');
+    if(n&&(prog||(prgm&&!d.rdv_nexxio))&&(finie||CMDFINIE(n))){
+      voir=(finie?'Finie dans Nexxio ('+d.statut_nexxio+')':'Rapport reçu dans Nexxio')+' : encore « '+(prog?'à programmer':'programmée')+' » chez LMH';c=''}
+    else if(d.rdv_ecart){voir='RDV différent : '+d.rdv_ecart;c=''}   // J le 26/11 (5301, « Nexxio fait foi ») : info, plus une alerte
     else if(prog&&n&&d.rdv_nexxio){voir='RDV déjà dans Nexxio le '+fr(d.rdv_nexxio)+' : à programmer sur l’Extranet';c='warn'}
     else if(prog&&n){voir='À programmer : pas de RDV dans Nexxio';c='warn'}
     else if(prog){voir='À programmer';c='warn'}
@@ -1835,7 +1839,7 @@ function moisVue(m0,fin){
     const o=g[f.n_nexxio]=g[f.n_nexxio]||{n_nexxio:f.n_nexxio,client:f.client||s.client,ht:0,cout:s.cout,nb:0};o.ht+=f.ht||0;if(f.type!=='avoir')o.nb++});return Object.values(g).filter(o=>Math.abs(o.ht)>0.005)};   // 26/11 : factures et avoirs qui s'annulent (net 0, 4449) : la commande ne compte pas, comme Nexxio
   if(FN.length&&couvre(m0))fac=parCmd(m0,fin);
   if(FN.length&&couvre(pm))facP=parCmd(pm,pmFin);
-  const reste=som(P,x=>x.restant), aF=P.filter(x=>x.rapports>0&&(x.restant||0)>0);
+  const reste=som(P,x=>x.restant), aF=P.filter(x=>x.rapports>0&&(x.restant||0)>0&&!FACT.get(x.n_nexxio));
   const mg=fac.filter(x=>x.cout!=null), mgCA=som(mg,x=>x.ht), mgC=som(mg,x=>x.cout);
   const delta=(a,b)=>{if(!b)return '';const v=(a-b)/b;return `<span class="chip ${v>=0?'ok':'bad'}">${v>=0?'+':''}${Math.round(v*100)} %</span> vs période précédente`};
   const t=(v,l,s,c)=>`<div class="kpi" style="cursor:default;--c:${c}"><span class="l">${l}</span><b>${v}</b><small>${s}</small></div>`;
