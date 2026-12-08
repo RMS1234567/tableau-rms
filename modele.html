@@ -1166,7 +1166,7 @@ function resume(t){const ph=[];
 // dans « détail »). D'abord ce qu'il y a à faire, puis le résumé des contrôles.
 function suiviClair(l){const t=l.motif||'', a=[];
   if(/Commande Extranet à accepter/i.test(t)&&!l.n_nexxio)a.push(/250 € HT ou moins/i.test(t)?'Nouvelle commande Extranet de moins de 250 € HT : à valider ou refuser':'Nouvelle commande Extranet : à valider ou refuser');
-  if(/RDV à prendre/i.test(t)&&!(l.nx&&l.nx.rdv)&&!/^(?:Terminée|Clotur|Factur)/i.test((l.nx||{}).statut||''))a.push('RDV à prendre avec le locataire');
+  if(/RDV à prendre/i.test(t)&&!(l.nx&&l.nx.rdv)&&!CMDFINIE(l.n_nexxio))a.push('RDV à prendre avec le locataire');
   const r=resume(t).split(' · ').filter(x=>x&&!/^Moins de 250/.test(x)).join(' · ');if(r)a.push(r);
   return [...new Set(a)].join(' · ')}
 const ilya=d=>{const k=Math.round((new Date(today)-new Date(d))/864e5);return k<=0?"aujourd'hui":k===1?'hier':`il y a ${k} j`};
@@ -1179,6 +1179,9 @@ const PAR_BC={};Object.values(NXC).forEach(x=>{const k=NRB(x.n_bc);if(k.length>=
 const AG_N={};(D.agenda||[]).forEach(e=>{if(e.n_nexxio)(AG_N[e.n_nexxio]=AG_N[e.n_nexxio]||[]).push(e)});
 (D.planning||[]).forEach(x=>{if(!x.rdv_iso&&AG_N[x.n_nexxio]){const e=AG_N[x.n_nexxio].slice().sort((a,b)=>a.debut<b.debut?-1:1).filter(e=>e.debut.length>10).pop();
   if(e){x.rdv_iso=e.debut;x.rdv=fr(e.debut.slice(0,10))+' à '+e.debut.slice(11,16)+' (agenda '+e.equipe+')';x.rdv_agenda=1}}});
+/* vu le 08/12 (J, 5263 réceptionnée avec 2 rapports, encore « RDV pris : à mettre dans Nexxio ») : commande avec un rapport reçu, ou
+   terminée, réceptionnée, facturée, clôturée, annulée (liste de la règle 16) : plus aucun rappel de RDV à prendre ni à noter */
+const CMDFINIE=n=>{const x=NXC[n]||{};return x.rapports>0||/termin|réceptionn|factur|cl[oô]tur|annul/i.test(x.statut||'')};
 const AVANT=/^(en création|brouillon|à confirmer|à prendre en compte|prise en compte|en analyse)$/i;
 function AUTO(l){if(l.risque!=='rouge'&&l.risque!=='orange')return '';
   const x=(l.n_nexxio&&NXC[l.n_nexxio])||((PAR_BC[NRB(l.n_bc)]||[])[0]);if(!x)return '';
@@ -1348,7 +1351,7 @@ document.querySelectorAll('#tcmd th[data-k]').forEach(th=>th.onclick=()=>{st.asc
     if(REPR(l))r.push('reprendre'); if(l.etat==='Accord de J attendu')r.push('accepter'); if(l.etat==='À prendre en compte')r.push('prendre');
     if(l.etat==='Saisi'&&l.pdf_joint==='non'&&l.jour>=jr(30))r.push('pdf'); if(delai(l))r.push('delai');
     // 12/11 : RDV pris au téléphone (fiche, « RDV pris ») mais pas encore dans Nexxio : à reporter
-    if(l.n_nexxio&&etatAppels(l.n_nexxio).rdv&&!((NXC[l.n_nexxio]||{}).rdv))r.push('rdvnx');
+    if(l.n_nexxio&&etatAppels(l.n_nexxio).rdv&&!((NXC[l.n_nexxio]||{}).rdv)&&!CMDFINIE(l.n_nexxio))r.push('rdvnx');
     if(r.length&&(!FAIT(l)||r.includes('rdvnx')))todo.push({l,r,rang:r.includes('accepter')||r.includes('reprendre')?0:r.includes('prendre')||r.includes('rdvnx')?1:r.includes('delai')?2:3});}
   todo.sort((a,b)=>a.rang-b.rang||((b.l.jour+(b.l.heure||''))>(a.l.jour+(a.l.heure||''))?1:-1));
   document.getElementById('nfaire').textContent=todo.length?todo.length+' BC':'';
@@ -1359,7 +1362,7 @@ document.querySelectorAll('#tcmd th[data-k]').forEach(th=>th.onclick=()=>{st.asc
     return `<div class="tache t-${nv}" data-fbc="${esc(l.n_bc||'')}" style="cursor:pointer"><div class="ti">${IC[nv]}</div><div class="tc">
     <div class="tt"><b>${esc(l.n_bc||'?')}</b>${bai(l.bailleur)}<span class="tag">${l.n_nexxio?'Nexxio '+esc(l.n_nexxio):'non saisi'}</span></div>
     <div class="ts">${[esc(l.commune),l.ht?eur(l.ht)+' HT':'','reçu '+ilya(l.jour)].filter(Boolean).join(' · ')}</div>
-    <div class="tr">${r.includes('accepter')?'<span class="chip warn">À accepter sur l\'Extranet</span>':''}${r.includes('reprendre')?'<span class="chip bad">À reprendre</span>':''}${r.includes('prendre')?'<span class="chip warn">À prendre en compte</span>':''}${r.includes('delai')?`<span class="chip bad">Délai dépassé le ${fr(l.fin)}</span>`:''}${r.includes('pdf')?'<span class="chip">PDF à joindre</span>':''}${r.includes('rdvnx')?'<span class="chip warn">RDV pris : à mettre dans Nexxio</span>':''}${/RDV à prendre/i.test(l.motif)?'<span class="chip info">RDV à prendre</span>':''}</div>
+    <div class="tr">${r.includes('accepter')?'<span class="chip warn">À accepter sur l\'Extranet</span>':''}${r.includes('reprendre')?'<span class="chip bad">À reprendre</span>':''}${r.includes('prendre')?'<span class="chip warn">À prendre en compte</span>':''}${r.includes('delai')?`<span class="chip bad">Délai dépassé le ${fr(l.fin)}</span>`:''}${r.includes('pdf')?'<span class="chip">PDF à joindre</span>':''}${r.includes('rdvnx')?'<span class="chip warn">RDV pris : à mettre dans Nexxio</span>':''}${/RDV à prendre/i.test(l.motif)&&!CMDFINIE(l.n_nexxio)?'<span class="chip info">RDV à prendre</span>':''}</div>
     ${resume(l.motif)?`<div class="tm" title="Cliquer pour lire le détail du robot" data-court="${esc(resume(l.motif))}" data-long="${esc(humain(l.motif))}">${esc(resume(l.motif))}</div>`:''}</div>
     <div class="ta">${l.n_bc?`<button class="bt" data-blocbc="${esc(l.n_bc)}">Expliquer au manager</button>`:''}${r.includes('accepter')&&/^[A-Za-z]\d{5}$/.test(l.n_bc||'')?extBouton(l.n_bc):''}${l.pdf?`<a class="bt p" href="${encodeURI(l.pdf)}" target="_blank">Voir le BC</a>`:''}${l.n_nexxio?`<a class="bt" href="${NXURL(l.n_nexxio)}" target="_blank">Nexxio ↗</a>`:''}</div></div>`}).join(''):'<div class="vide">Rien en attente. Tout est à jour.</div>';
   document.querySelectorAll('#faire [data-blocbc]').forEach(b=>b.onclick=()=>ficheBC(b.dataset.blocbc));
@@ -2276,7 +2279,7 @@ function etatAppels(n){const a=appels(n).map(appelInfo), der=a[a.length-1];
   return {n:a.length, der, rdv:a.some(x=>x.r==='RDV pris'), jamais:!a.length, epuise:a.length>=3&&!a.some(x=>x.r==='RDV pris')}}
 function telAff(t){return String(t).replace(/\D/g,'').replace(/(\d{2})(?=\d)/g,'$1 ')}
 function rdvLoc(n,pl){const g=(D.logements||{})[n], a=appels(n), com=NOTE.get('com:'+n);
-  const aPrendre=g&&!g.vacant&&g.nom&&!(pl&&pl.rdv)&&!/^(Termin|Clotur|Clôtur|Factur|Annul)/i.test((pl&&pl.statut)||'');
+  const aPrendre=g&&!g.vacant&&g.nom&&!(pl&&pl.rdv)&&!CMDFINIE(n);
   if(!aPrendre&&!a.length&&!com)return '';
   // 12/11 : le résultat de l'appel en un clic (pas de réponse, messagerie, à rappeler, RDV pris), gardé avec la date
   const ligne=i=>{const x=appelInfo(a[i]);return `<div class="appel"><span>Appel ${i+1}</span>${a[i]?`<input type="datetime-local" data-app="${i}" value="${esc(x.d)}"><span class="chip ${x.r==='RDV pris'?'ok':x.r?'warn':''}">${esc(x.r||'appelé')}</span><button class="btn" data-app-x="${i}" title="Effacer cet appel">×</button>`
@@ -3295,13 +3298,13 @@ function accueil(){const el=document.getElementById('acc');if(!el)return;
    {t:'Rendez-vous',h:'Commandes à caler, rapports à attendre',b:'Ouvrir le planning',go:'planning',L:[['Commandes à planifier','Commandes à planifier'],['Encore à prendre en compte','Encore à prendre en compte'],['Rendez-vous sans rapport','Relances'],['Rendez-vous pris à noter dans Nexxio','@rdvnx']]},
    {t:'À facturer',h:'Du rapport à la facture',b:'Ouvrir la facturation',go:'fact',L:[['Factures à faire','Factures à faire'],['Terminées sans facture','Terminées, pas encore facturées'],['Rapports à envoyer au bailleur','Rapports à envoyer au bailleur']]},
    {t:'À relancer',h:'Argent et suivis en attente',b:'Voir les relances',go:'relf',L:[['Factures impayées (plus de 60 jours)','Factures impayées en retard'],['Relances des bailleurs','Relances des bailleurs'],['À suivre (mises de côté)','À suivre']]}];
-  el.innerHTML='<h2>Aujourd’hui</h2><div class="c-g">'+CARTES.map((c,i)=>{const L=c.L.map(([n,s])=>{const f=get(s);return [n,s==='Relances'?aRetard().length:s==='@rdvnx'?(D.planning||[]).filter(x=>etatAppels(x.n_nexxio).rdv&&!x.rdv).length:(f?f.n:0),s]}).filter(x=>x[1]);
+  el.innerHTML='<h2>Aujourd’hui</h2><div class="c-g">'+CARTES.map((c,i)=>{const L=c.L.map(([n,s])=>{const f=get(s);return [n,s==='Relances'?aRetard().length:s==='@rdvnx'?(D.planning||[]).filter(x=>etatAppels(x.n_nexxio).rdv&&!x.rdv&&!CMDFINIE(x.n_nexxio)).length:(f?f.n:0),s]}).filter(x=>x[1]);
     const bt=c.u?(L.length?'Ouvrir la première':''):c.b;
     return `<section class="c ${c.u&&L.length?'u':''}"><div class="c-t"><h3>${c.t}</h3></div><div class="c-h">${c.h}</div><div class="c-l">${L.length?L.map(x=>{const it=itemsDe(x[2]);return `<div class="c-r" data-ac="${esc(x[2])}"><b>${x[1]}</b><span>${x[0]}</span><small>${it.length?'▾':'›'}</small></div>${it.length?`<div class="c-it" hidden>${it.map(([k,t])=>`<div class="c-i" data-k="${esc(k)}"><b>${esc(k)}</b><span>${esc(t)}</span></div>`).join('')}<div class="c-all" data-all="${esc(x[2])}">Voir toute la liste ›</div></div>`:''}`}).join(''):'<div class="c-vide">Rien à faire ici.</div>'}</div>${bt?`<button class="c-b" data-card="${i}">${bt}</button>`:''}</section>`}).join('')+'</div>';
   // 24/11 : les premières commandes de chaque ligne, cliquables vers leur fiche (comme « À faire par toi » avant l'accueil en cartes)
   function itemsDe(s){let L2=[];
     if(s==='Relances')L2=aRetard().sort((a,b)=>a._der<b._der?-1:1).slice(0,6).map(x=>[x.n_nexxio,(x.commune||'')+' · RDV du '+fr(x._der)]);
-    else if(s==='@rdvnx')L2=(D.planning||[]).filter(x=>etatAppels(x.n_nexxio).rdv&&!x.rdv).slice(0,6).map(x=>[x.n_nexxio,x.commune||'']);
+    else if(s==='@rdvnx')L2=(D.planning||[]).filter(x=>etatAppels(x.n_nexxio).rdv&&!x.rdv&&!CMDFINIE(x.n_nexxio)).slice(0,6).map(x=>[x.n_nexxio,x.commune||'']);
     else{const f=get(s);if(f)L2=(f.liste||[]).slice(0,6).map(h=>{const d=document.createElement('div');d.innerHTML=h;const li=d.querySelector('[data-fiche]'),k=li?li.dataset.fiche:'',t=d.textContent.replace(/\s+/g,' ').trim();return [k,t.replace(k,'').trim()]}).filter(x=>x[0])}
     return L2}
   const ouvre=k=>{if(NX[k])fiche(k);else ficheBC(k)};
@@ -3411,7 +3414,7 @@ function journee0(){
   const l3=[...nouv,...pretes.filter(x=>!nouv.includes(x))].map(x=>li(x.n_nexxio,`${esc(x.commune||'')} · ${eur(x.restant)}${fsst(x.n_nexxio).length?' · facture SST reçue':''}${nouv.includes(x)?' · rapport reçu '+nomJ:''}`));
   // 4. relances : RDV passés sans rapport (même liste que la tuile du Planning, sans borne de 60 jours depuis le 20/11) ; RDV pris au téléphone pas encore dans Nexxio
   const ret=aRetard();
-  const rdvnx=P.filter(x=>etatAppels(x.n_nexxio).rdv&&!x.rdv);
+  const rdvnx=P.filter(x=>etatAppels(x.n_nexxio).rdv&&!x.rdv&&!CMDFINIE(x.n_nexxio));
   // 5. blocages : BC à reprendre, commandes Extranet en attente d'accord
   const bloc=L.filter(l=>(REPR(l)||l.etat==='Accord de J attendu')&&l.jour>=jr(30)&&!FAIT(l));
   // 6. alertes (14/11, roadmap : accueil « à faire, alertes, chiffres ») : tâche du robot en retard, erreur du jour, test ou
