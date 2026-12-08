@@ -1691,7 +1691,7 @@ function planning(){
   const prochaine=x=>{const g=LOGS[x.n_nexxio]||{},e=etatAppels(x.n_nexxio);
     if(e.rdv)return {p:1,t:'RDV pris : le mettre dans Nexxio',c:'bad'};
     if(g.vacant)return CLES.get(x.n_nexxio)?{p:2,t:'Clés récupérées : planifier',c:'ok'}:{p:4,t:'Clés à récupérer'+(g.agence?' · '+g.agence:''),c:'warn'};
-    if(e.epuise)return {p:5,t:'3 appels sans RDV : SMS ou courrier',c:'warn'};
+    if(e.epuise)return {p:5,t:'3 appels sans RDV : WhatsApp ou courrier',c:'warn'};
     if(e.n)return {p:3,t:'Rappeler le locataire ('+e.n+'/3)',c:'info'};
     return g.nom?{p:3,t:'Appeler le locataire',c:'info'}:{p:6,t:'Locataire non lu : voir le BC',c:''}};
   const ageJ=x=>{const d=dcmd(x);return d?Math.round((new Date(today)-new Date(d))/864e5):null};
@@ -2366,7 +2366,8 @@ function lierWaMeta(n){const go=document.getElementById('wa-go');if(!go)return;c
 function wacEtat(n){let v=null;try{v=JSON.parse(NOTE.get('wac:'+n)||'null')}catch(e){}
   return v&&v.q?`<span class="chip ok">Créneau demandé par WhatsApp</span> <span class="tag">le ${new Date(v.q).toLocaleDateString('fr-FR')} à ${new Date(v.q).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})} pour le ${esc(telAff(v.tel||''))}${v.par?' · par '+esc(v.par):''} · vérifier dans WhatsApp que le message est bien parti</span>`:''}
 function waCreneauBloc(n,pl){const g=(D.logements||{})[n]||{};
-  if(!pl||!aPlanifier().some(x=>String(x.n_nexxio)===String(n))||g.vacant)return '';
+  // 08/12 (J : « laisse-moi juste le WhatsApp ») : le bouton SMS de la fiche est retiré ; WhatsApp est proposé partout où il l'était
+  if(!pl||g.vacant||!(aPlanifier().some(x=>String(x.n_nexxio)===String(n))||(g.nom&&!pl.rdv&&!CMDFINIE(n))))return '';
   const mob=[...new Set((g.tels||[]).map(t=>String(t).replace(/\D/g,'').replace(/^33(?=[67])/,'0')).filter(t=>/^0[67]\d{8}$/.test(t)))];
   if(!mob.length)return `<div class="s wa"><h4>Demander un créneau par WhatsApp</h4><div class="tag">Pas de portable pour ce locataire : appeler (WhatsApp impossible).</div></div>`;
   return `<div class="s wa"><h4>Demander un créneau par WhatsApp</h4>
@@ -2416,8 +2417,6 @@ function copier(t,b){const fin=()=>{if(b){const o=b.textContent;b.textContent='C
 function appels(n){try{return JSON.parse(NOTE.get('app:'+n)||'[]')}catch(e){return []}}
 // un appel = « date|résultat » (avant le 12/11 au soir : la date seule)
 const ISSUES=['Pas de réponse','Messagerie','À rappeler','RDV pris'];
-// numéro rappelé dans le SMS au locataire : celui de « Gestion Bureau » dans Nexxio (vu le 12/11 sur 5266), à changer ici si besoin
-const SMS_TEL=D.sms_tel||'';   // 13/11 : donné par les données (la page web publique ne contient aucun numéro)
 function appelInfo(s){const [d,r]=String(s||'').split('|');return {d:d||'',r:r||''}}
 function etatAppels(n){const a=appels(n).map(appelInfo), der=a[a.length-1];
   return {n:a.length, der, rdv:a.some(x=>x.r==='RDV pris'), jamais:!a.length, epuise:a.length>=3&&!a.some(x=>x.r==='RDV pris')}}
@@ -2431,11 +2430,6 @@ function rdvLoc(n,pl){const g=(D.logements||{})[n], a=appels(n), com=NOTE.get('c
   return `<div class="s rdvloc"><h4>RDV locataire${aPrendre?' à prendre':''}</h4>
     ${g&&g.nom?`<div><b>${esc(g.nom)}</b>${(g.tels||[]).map(t=>` · <a href="tel:${esc(String(t).replace(/\D/g,''))}">${esc(telAff(t))}</a>`).join('')||' · <span class="chip warn">pas de téléphone sur le BC</span>'}</div>`:''}
     <div class="appels"><small>Tentatives d'appel</small>${[0,1,2].map(ligne).join('')}</div>
-    ${aPrendre&&g&&g.nom?(()=>{const mob=(g.tels||[]).map(t=>String(t).replace(/\D/g,'')).find(t=>/^0[67]/.test(t));
-      const cli={LMH:'Lyon Métropole Habitat',GLH:'Grand Lyon Habitat',INLI:"In'li",ALLIADE:'Alliade Habitat'}[String((NX[n]||{}).bc?.bailleur||'')]||String((pl&&pl.client)||'votre bailleur');
-      const sms=`Bonjour ${g.nom.replace(/^(M|MME|MLLE|MR)\.?\s+/i,'')}, RMS BATIMENT, mandaté par ${cli}, doit intervenir dans votre logement pour des travaux. Merci de nous rappeler au ${SMS_TEL} pour fixer un rendez-vous. Cordialement, RMS BATIMENT`;
-      return `<small>SMS au locataire (modifiable)</small><textarea id="fsms" rows="4">${esc(sms)}</textarea>
-      <button class="btn" id="fsmscopie">Copier le SMS</button>${mob?` <a class="btn" href="sms:${mob}?body=${encodeURIComponent(sms)}" id="fsmsenv">Ouvrir dans les SMS (téléphone)</a>`:''}`})():''}
     <small>Commentaire</small><textarea id="fcom" rows="3" placeholder="Ce que le locataire a dit, ses disponibilités, messagerie...">${esc(com)}</textarea>
     <small class="tag">Enregistré sur ce PC et partagé avec les autres si le partage des coches est activé.</small></div>`}
 function lierRdvLoc(n){const box=document.querySelector('#fichein .rdvloc');if(!box)return;
@@ -2444,9 +2438,6 @@ function lierRdvLoc(n){const box=document.querySelector('#fichein .rdvloc');if(!
   box.querySelectorAll('[data-app-now]').forEach(b=>b.onclick=()=>maj([...appels(n),maintenant()+'|'+b.dataset.appNow].slice(0,3)));
   box.querySelectorAll('[data-app-x]').forEach(b=>b.onclick=()=>{const a=appels(n);a.splice(+b.dataset.appX,1);maj(a)});
   box.querySelectorAll('input[data-app]').forEach(i=>i.onchange=()=>{const a=appels(n),k=+i.dataset.app;a[k]=i.value?i.value+'|'+appelInfo(a[k]).r:'';maj(a.filter(Boolean))});
-  const sm=box.querySelector('#fsms'), sc=box.querySelector('#fsmscopie'), se=box.querySelector('#fsmsenv');
-  if(sm&&sc)sc.onclick=()=>copier(sm.value,sc);
-  if(sm&&se)sm.oninput=()=>se.href=se.href.split('?')[0]+'?body='+encodeURIComponent(sm.value);
   const t=box.querySelector('#fcom');let tm;t.oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>NOTE.set('com:'+n,t.value.trim()),500)};
   t.onblur=()=>{clearTimeout(tm);NOTE.set('com:'+n,t.value.trim());try{planning()}catch(e){}}}
 // un n° Nexxio en gras dans un tableau ouvre sa fiche ; 12/11 (J) : un clic n'importe où sur la ligne aussi
