@@ -2202,19 +2202,24 @@ function planEtat(n){const d=planDem(n), a=(D.actions||{})['plan:'+n], ts=+(()=>
 /* 17/11 (chantier « Préparation de la facturation client ») : pour une commande « rapport reçu, à facturer », la fiche montre les lignes
    du BC (code, libellé, quantité, unité, prix unitaire, montant), le total HT, l'écart avec le restant à facturer de Nexxio et un bouton
    « Copier pour Nexxio ». Aucune facture n'est créée par le robot : J colle et valide lui-même dans Nexxio. Jamais de prix dans un libellé. */
-/* règle 22 (J, 08/12), étape 1 : lignes de l'Extranet Alliade comparées à Nexxio. Affichage seulement. */
+/* règle 22 (J, 08/12) : lignes de l'Extranet Alliade comparées à Nexxio, et ce que le robot ferait. Affichage seulement. */
 function alliadeBloc(n){const a=(D.alliade_modifs||{})[n];if(!a)return '';
   const titre='<div class="s"><h4>Alliade : lignes de l’Extranet</h4>', 
     // J le 08/12 (case « Oui, toutes ») : une commande de « À suivre » n'est jamais modifiée seule (règle 22)
     excl=(a.exclue?`<span class="chip info">${esc(a.exclue)}</span> `:'')+(suivLire(n)?'<span class="chip info">dans « À suivre » : jamais modifiée seule</span> ':'');
-  if(a.etat==='doute')return `${titre}${excl}<span class="b2">Comparaison impossible : ${esc(a.raison)}. Rien changé.</span></div>`;
+  // J le 08/12 : « Ajouter et me prévenir », puis « Non, on garde le détail » (même total : rien, sans puce d'alerte)
+  const sans=(a.sans_technicien||[]).length?`<span class="chip warn">ligne ajoutée sans technicien</span> <b>${esc(a.sans_technicien.join(', '))}</b> : à affecter dans Nexxio. `:'';
+  if(!a.etat)return `${titre}${sans}</div>`;
+  if(a.etat==='meme_total')return `${titre}${sans}${excl}<span class="b2">Même total : détail de Nexxio gardé.</span></div>`;
+  const pl=a.plan||{}, fera=pl.texte?`<span class="b2"><b>${esc(pl.texte)}</b>${pl.actif?'':' (à blanc : le robot ne change rien)'}</span>`:'';
+  if(a.etat==='doute')return `${titre}${sans}${excl}<span class="b2">Comparaison impossible : ${esc(a.raison)}. Rien changé.</span></div>`;
   const q=v=>v==null?'?':esc(String(v).replace('.',','));
   const l=(quoi,x,qte,montant)=>`<tr><td>${quoi}</td><td>${esc(x.code)}</td><td>${esc(x.libelle||'')}</td><td class="num">${qte}</td><td class="num">${montant}</td></tr>`;
   const L=(a.ajouter||[]).map(x=>l('À ajouter',x,q(x.qte)+' '+esc(x.unite||''),x.montant==null?'':eur(x.montant)))
     .concat((a.retirer||[]).map(x=>l('À retirer',x,q(x.qte),'')),(a.quantites||[]).map(x=>l('Quantité',x,'Nexxio '+q(x.nx)+' → Extranet '+q(x.ex),'')));
-  return `${titre}${excl}<span class="chip ${a.etat==='ecart'&&!a.exclue?'warn':'info'}">${a.etat==='meme_total'?'Même total, lignes différentes':'Écart avec Nexxio'}</span> <b>${esc(a.phrase)}</b>
+  return `${titre}${sans}${excl}<span class="chip ${a.exclue?'info':'warn'}">Écart avec Nexxio</span> <b>${esc(a.phrase)}</b>
     ${L.length?`<div class="wrap"><table><thead><tr><th></th><th>Code</th><th>Libellé</th><th class="num">Qté</th><th class="num">Montant HT</th></tr></thead><tbody>${L.join('')}</tbody></table></div>`:''}
-    <span class="b2">${a.quantites_lues?'':'Quantités Nexxio non lues sur cette commande. '}Comparaison seulement : le robot ne change rien. Lu le ${fr((a.lu||'').slice(0,10))}.</span></div>`}
+    <span class="b2">${a.quantites_lues?'':'Quantités Nexxio non lues sur cette commande. '}Lu le ${fr((a.lu||'').slice(0,10))}.</span>${fera}</div>`}
 function alliadeRappel(n){const a=(D.alliade_modifs||{})[n];if(!a||a.etat!=='ecart')return '';
   return `<span class="b2"><span class="chip warn">Alliade</span> total Extranet ${eur(a.ht_ex)} HT, Nexxio ${eur(a.ht_nx)} HT : regarde « Alliade : lignes de l’Extranet » avant de facturer.</span>`}
 function factTexte(n){const g=(D.logements||{})[n]||{};const L=g.lignes||[];
