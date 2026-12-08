@@ -827,6 +827,71 @@ details.det>summary::-webkit-details-marker{display:none}details.det>summary::be
   #acc .c{padding:16px 14px 14px}#acc .c-h{margin-bottom:10px}#acc .c-r{gap:12px;min-height:50px;padding:7px 2px}#acc .c-r b{min-width:48px;font-size:20px}
   #acc .c-it{padding-left:6px}#acc .fs{margin-top:12px;padding:16px 14px 10px}
   #acc .fs-r{gap:4px 10px;padding:9px 2px}#acc .fs-p{font-size:13.5px;line-height:1.45}}
+/* style des onglets, dans l'esprit de l'accueil (J, 08/12 : « tu vas le laisser que pour l'accueil ? ») : apparence seulement.
+   --k = couleur de la famille : turquoise planning, vert facturation, orange relances. */
+:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) .card{--k:var(--ton);border-color:color-mix(in srgb,var(--k) 26%,var(--line));box-shadow:0 1px 2px rgba(0,0,0,.10),0 10px 26px rgba(0,0,0,.08)}
+:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) .card>h2{box-shadow:inset 0 3px 0 var(--k);background:linear-gradient(180deg,color-mix(in srgb,var(--k) 12%,var(--card)),var(--card));
+  border-bottom:1px solid color-mix(in srgb,var(--k) 18%,var(--line));padding:17px 20px 14px;font:700 16.5px/1.3 var(--titre)}
+:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) .card>h2>.tag{padding:3px 11px;border-radius:999px;font-size:12px;font-weight:700;color:var(--k);background:color-mix(in srgb,var(--k) 15%,transparent)}
+:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) .card>h2>.tag:empty{display:none}
+:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) .card>.sub{padding-top:12px}
+:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) .card .btn:not(.prim),:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) .card .bt:not(.p){color:var(--k);border-color:color-mix(in srgb,var(--k) 36%,var(--line));background:color-mix(in srgb,var(--k) 10%,var(--card));font-weight:650}
+:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) .card .btn:not(.prim):hover,:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) .card .bt:not(.p):hover{color:var(--k);border-color:var(--k);background:color-mix(in srgb,var(--k) 20%,var(--card))}
+:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) .seg button.on{background:var(--k,var(--ton));color:var(--sur-badge);font-weight:700}
+:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) th{color:var(--k,var(--ton));font-weight:700;border-bottom:2px solid color-mix(in srgb,var(--k,var(--ton)) 35%,var(--line))}
+:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) td{border-bottom-color:color-mix(in srgb,var(--line) 75%,transparent)}
+@media (min-width:701px){:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) td{padding-top:11px;padding-bottom:11px}}
+:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) tbody tr:hover td{background:color-mix(in srgb,var(--k,var(--ton)) 9%,var(--card))!important}
+:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) .chip{padding:3px 10px;font-weight:700}
+:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) .kpi{border-color:color-mix(in srgb,var(--c,var(--ton)) 30%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--c,var(--ton)) 11%,var(--card)),var(--card) 75%);
+  box-shadow:0 1px 2px rgba(0,0,0,.10),0 8px 20px rgba(0,0,0,.08)}
+:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) .kpi::before{opacity:1!important}
+:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) .kpi .l{color:var(--ink);font-size:13px;font-weight:700}
+:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) .kpi b{display:inline-block;margin:9px 0 6px;padding:1px 12px;border-radius:11px;font-family:var(--titre);line-height:1.3;color:var(--c,var(--ink));background:color-mix(in srgb,var(--c,var(--ink)) 15%,transparent)}
+:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) .kpi.zero b{color:var(--faint);background:color-mix(in srgb,var(--ink) 6%,transparent)}
+:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) .kpi.on{border-color:var(--c,var(--ton));box-shadow:0 0 0 2px var(--c,var(--ton));background:color-mix(in srgb,var(--c,var(--ton)) 16%,var(--card))}
+/* Planning et facturation : la famille de chaque bloc et de chaque tuile */
+#p-planning .card[data-v="fact"],#p-planning #frel{--k:var(--vert)}#p-planning #relb{--k:var(--orange)}
+#ptiles .kpi[data-v]:not([style*="--rouge"]){--c:var(--t-planning)!important}#ptiles .kpi[data-v="fact"]:not([style*="--rouge"]){--c:var(--vert)!important}
+#proul .card{--k:var(--t-planning);padding-top:14px!important;box-shadow:inset 0 3px 0 var(--k)}
+#p-planning>.bar{border-color:color-mix(in srgb,var(--ton) 26%,var(--line))!important}
+/* Devis : rouge = demandes à traiter, orange = en préparation, rose = envoyés au client, vert = acceptés */
+#p-devis .dvue[data-v="dem"]{--k:var(--rouge)}#p-devis .dvue[data-v="prep"]{--k:var(--orange)}#p-devis .dvue[data-v="acc"]{--k:var(--vert)}
+#dtiles .kpi[data-v="env"]{--c:var(--t-devis)!important}
+#p-devis>.bar{border-color:color-mix(in srgb,var(--ton) 26%,var(--line))!important}
+/* Sous-traitants : violet = par équipe, vert = factures et relevés, orange = prix et rapports à réclamer, turquoise = agenda */
+#p-sst :is(#sv-fac,#sv-rel){--k:var(--vert)}#p-sst :is(#sv-prix,#sv-ret){--k:var(--orange)}#p-sst #sv-coh{--k:var(--t-planning)}
+#p-sst :is(#sv-fac,#sv-rel,#sv-prix,#sv-ret,#sv-coh) .card{--k:inherit}
+#stiles .kpi:nth-child(-n+2){--c:var(--t-sst)!important}
+#p-sst>div>.bar{border-color:color-mix(in srgb,var(--k,var(--ton)) 26%,var(--line))!important}
+#p-sst .sv-h{display:flex;align-items:center;flex-wrap:wrap;gap:10px}#p-sst .sv-h::before{content:"";width:10px;height:10px;border-radius:4px;background:var(--k);flex:none}
+body.imprime-releve #p-sst #releve th{color:inherit;border-bottom:1px solid var(--line)}
+#bap-corps h4,#bap-corps details.brc{padding:0 20px}@media (max-width:700px){#bap-corps h4,#bap-corps details.brc{padding:0 14px}}
+/* Chiffres : vert = argent, bleu = le robot et son manager ; les quatre tuiles Argent gardent leurs couleurs */
+#p-chiffres .card[data-cvg="arg"]{--k:var(--vert)}#p-chiffres :is(#manager,#corrauto,#etatrobot,#sante){--k:var(--accent)}
+#p-chiffres #manager{border-top:3px solid var(--k)}
+#p-chiffres>.bar{border-color:color-mix(in srgb,var(--ton) 26%,var(--line))!important}
+:is(#p-sst,#p-chiffres) section.card.ferme>h2{border-bottom:0}
+#treso .tz{--c:var(--ton);position:relative;overflow:hidden;padding:18px 18px 16px;border-color:color-mix(in srgb,var(--c) 30%,var(--line));
+  background:linear-gradient(180deg,color-mix(in srgb,var(--c) 11%,var(--card)),var(--card) 75%);box-shadow:inset 0 3px 0 var(--c),0 8px 20px rgba(0,0,0,.08)}
+#treso .tz1{--c:var(--vert)}#treso .tz2{--c:var(--accent)}#treso .tz3{--c:var(--orange)}#treso .tz:hover:not(.tz4){border-color:var(--c)}
+#treso .tzl{color:var(--ink);font-size:13px;font-weight:700}
+#treso .tz b{margin:7px 0 5px;padding:1px 12px;border-radius:11px;font-family:var(--titre);line-height:1.3;color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent)}
+#treso .tz4 b{color:var(--ink)}#treso .tz4 b.neg{color:var(--rouge)}
+@media (max-width:700px){#treso .tz{padding:14px 12px 12px}#treso .tz b{font-size:21px;padding:1px 8px}}
+/* listes sous l'accueil (« Détails ») : rouge = à décider et blocages, orange = à suivre */
+#det .card:has(>#faire),#det #blocages{--k:var(--rouge)}#det #suivi{--k:var(--orange)}
+/* fiche d'une commande : couleur de l'onglet d'où elle est ouverte ; turquoise = rendez-vous, vert = facturation */
+#fiche .in{--k:var(--ton);border-color:color-mix(in srgb,var(--k) 32%,var(--line))}
+#fiche h3{box-shadow:inset 0 3px 0 var(--k);background:linear-gradient(180deg,color-mix(in srgb,var(--k) 15%,var(--solid)),var(--solid))}
+#fiche .g div{font-weight:600}#fiche .g small{font-weight:400}
+.panneau:not([hidden]){border-top:3px solid var(--ton)}.panneau th{color:var(--ton);font-weight:700;border-bottom:2px solid color-mix(in srgb,var(--ton) 35%,var(--line))}
+#fiche .s{--k:var(--ton)}#fiche .s.planif,#fiche .s.rdvloc{--k:var(--t-planning)}#fiche #factb{--k:var(--vert)}
+#fiche .s>h4,#fiche .s>details>summary h4{display:flex;align-items:center;gap:8px;color:var(--k);font-weight:700}
+#fiche .s>h4::before{content:"";width:9px;height:9px;border-radius:3px;background:var(--k);flex:none}
+#fiche .s .btn:not(.prim),#fiche .s .bt:not(.p){color:var(--k);border-color:color-mix(in srgb,var(--k) 36%,var(--line));background:color-mix(in srgb,var(--k) 10%,var(--card));font-weight:650}
+#fiche .s .btn:not(.prim):hover,#fiche .s .bt:not(.p):hover{color:var(--k);border-color:var(--k);background:color-mix(in srgb,var(--k) 20%,var(--card))}
+@media (max-width:700px){:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) .card>h2{padding:15px 14px 12px;font-size:15.5px}:is(#p-planning,#p-devis,#p-sst,#p-chiffres,#det) .kpi b{margin:6px 0 4px;padding:1px 9px}}
 </style></head><body>
 <div class="app">
 <aside class="side">
