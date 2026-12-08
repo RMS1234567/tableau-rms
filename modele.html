@@ -1166,7 +1166,7 @@ function resume(t){const ph=[];
 // dans « détail »). D'abord ce qu'il y a à faire, puis le résumé des contrôles.
 function suiviClair(l){const t=l.motif||'', a=[];
   if(/Commande Extranet à accepter/i.test(t)&&!l.n_nexxio)a.push(/250 € HT ou moins/i.test(t)?'Nouvelle commande Extranet de moins de 250 € HT : à valider ou refuser':'Nouvelle commande Extranet : à valider ou refuser');
-  if(/RDV à prendre/i.test(t)&&!(l.nx&&l.nx.rdv)&&!CMDFINIE(l.n_nexxio))a.push('RDV à prendre avec le locataire');
+  if(/RDV à prendre/i.test(t)&&!ARDV(l.n_nexxio)&&!CMDFINIE(l.n_nexxio))a.push('RDV à prendre avec le locataire');
   const r=resume(t).split(' · ').filter(x=>x&&!/^Moins de 250/.test(x)).join(' · ');if(r)a.push(r);
   return [...new Set(a)].join(' · ')}
 const ilya=d=>{const k=Math.round((new Date(today)-new Date(d))/864e5);return k<=0?"aujourd'hui":k===1?'hier':`il y a ${k} j`};
@@ -1183,10 +1183,18 @@ const AG_N={};(D.agenda||[]).forEach(e=>{if(e.n_nexxio)(AG_N[e.n_nexxio]=AG_N[e.
    terminée, réceptionnée, facturée, clôturée, annulée (liste de la règle 16) : plus aucun rappel de RDV à prendre ni à noter */
 // les annulées sont retirées du planning et des sous-traitants : leur statut n'est connu que par la ligne du journal (l.nx, lu dans le suivi)
 const NXL={};L.forEach(l=>{if(l.n_nexxio&&l.nx)NXL[l.n_nexxio]=l.nx});
-const CMDFINIE=n=>[NXC[n],NXL[n]].some(x=>x&&(x.rapports>0||/termin|réceptionn|factur|cl[oô]tur|annul/i.test(x.statut||'')));
+// audit du 08/12 : une seule définition de « commande finie » (il y en avait 7), de son statut Nexxio et de son RDV
+const STFINI=s=>/termin|réceptionn|factur|cl[oô]tur|annul|supprim|non réalisé/i.test(s||'');
+const STNX=n=>((NXC[n]||{}).statut)||((NXL[n]||{}).statut)||'';
+const CMDFINIE=n=>[NXC[n],NXL[n]].some(x=>x&&(x.rapports>0||STFINI(x.statut)));
+const RDVNX=n=>((NXC[n]||{}).rdv)||((NXL[n]||{}).rdv)||'';   // RDV posé dans Nexxio (sans les agendas)
+const ARDV=n=>!!(RDVNX(n)||AG_N[n]);                           // RDV pris : Nexxio ou agenda d'une équipe
+const RDVNOTER=n=>!!n&&etatAppels(n).rdv&&!RDVNX(n)&&!CMDFINIE(n);   // « RDV pris » coché, pas encore dans Nexxio
+const ENCREA=l=>{const s=STNX(l.n_nexxio);return s?/^en création$/i.test(s)&&(l.etat==='À prendre en compte'||l.etat==='Saisi'):l.etat==='À prendre en compte'};
 const AVANT=/^(en création|brouillon|à confirmer|à prendre en compte|prise en compte|en analyse)$/i;
 function AUTO(l){if(l.risque!=='rouge'&&l.risque!=='orange')return '';
-  const x=(l.n_nexxio&&NXC[l.n_nexxio])||((PAR_BC[NRB(l.n_bc)]||[])[0]);if(!x)return '';
+  const x=(l.n_nexxio&&(NXC[l.n_nexxio]||(NXL[l.n_nexxio]&&Object.assign({n_nexxio:l.n_nexxio},NXL[l.n_nexxio]))))||((PAR_BC[NRB(l.n_bc)]||[])[0]);if(!x)return '';
+  if(l.risque==='rouge'&&/annul|supprim/i.test(x.statut||''))return '';   // 08/12 : commande annulée ou supprimée : le rouge n'est pas « traité »
   if(l.risque==='rouge'&&(!l.n_nexxio||!AVANT.test((x.statut||'').trim())))return 'Saisie dans Nexxio : '+x.n_nexxio+(x.statut?' ('+x.statut+')':'');
   if(l.risque==='rouge')return '';
   if(x.statut&&!AVANT.test(x.statut.trim()))return 'Avancée dans Nexxio : '+x.statut;
@@ -1207,8 +1215,6 @@ const SAISI=l=>['Saisi','À prendre en compte','Doublon évité'].includes(l.eta
 const VRAI=l=>['Saisi','À prendre en compte','À reprendre','Accord de J attendu'].includes(l.etat)&&!/alerte d.annulation|relance du bailleur/i.test(l.motif||'');   // une alerte d'annulation ou une relance n'est pas un BC reçu
 const SAISIV=l=>['Saisi','À prendre en compte'].includes(l.etat);
 const SANSSAISIE=l=>!VRAI(l);
-const CLOS=['Terminé','Terminée','Réceptionné','Réceptionnée','Facturé / Accepté','Facturé','Facturée','Cloturé','Clôturée','Cloturée','Annulé','Annulée','Non réalisé'];
-const ouvert=l=>!CLOS.includes(l.statut)&&l.etat!=='Annulé'&&l.etat!=='Doublon évité';
 // IN'LI écrit souvent « Travaux prévus entre le 10/11 et le 10/11 » (la date du BC) : ce n'est pas un vrai délai (J le 11/11)
 const finReelle=l=>l&&l.fin&&!(/INLI|IN'LI/i.test(l.bailleur||'')&&l.jour&&l.fin<=l.jour)?l.fin:'';
 // J le 12/11 : « les dates dépassées on en a rien à faire » : plus d'alerte de délai
@@ -1266,8 +1272,7 @@ function demandesATraiter(){const DV=D.devis||[], N=t=>String(t||'').toUpperCase
 function heros(aR,aO,j,m){
   const r30=L.filter(l=>l.journal&&l.jour>=jr(30)&&SAISIV(l)), pct=r30.length?Math.round(100*r30.filter(l=>l.risque==='vert').length/r30.length):0;
   // 19/11 : les vrais BC du jour, répartis ; le reste est dit à part (classés sans saisie)
-  const PLS={};(D.planning||[]).forEach(x=>{PLS[x.n_nexxio]=x.statut});
-  const vr=j.filter(VRAI), enCr=vr.filter(l=>l.etat==='À prendre en compte'||PLS[l.n_nexxio]==='En création'), aJ=vr.filter(l=>(REPR(l)||l.etat==='Accord de J attendu')&&!FAIT(l)), pris=vr.filter(l=>!enCr.includes(l)&&!aJ.includes(l)&&!AUVERT(l));
+  const vr=j.filter(VRAI), enCr=vr.filter(ENCREA), aJ=vr.filter(l=>(REPR(l)||l.etat==='Accord de J attendu')&&!FAIT(l)), pris=vr.filter(l=>!enCr.includes(l)&&!aJ.includes(l)&&!AUVERT(l));
   const sans=L.filter(l=>l.jour===today&&SANSSAISIE(l)), NOMSANS={'Pas pour RMS':'pas pour RMS','Annulé':'annulé','Doublon évité':'doublon','Complément':'complément'}, cs={};sans.forEach(l=>{const k=NOMSANS[l.etat]||'classé à la main';cs[k]=(cs[k]||0)+1});
   const sansTxt=sans.length?'<br><span class="tag">+ '+sans.length+' classé'+(sans.length>1?'s':'')+' sans saisie : '+Object.entries(cs).map(([k,v])=>v+' '+k).join(', ')+'</span>':'';
   const fact=(D.planning||[]).filter(x=>x.rapports>0&&(x.restant||0)>0&&!FACT.get(x.n_nexxio));
@@ -1312,7 +1317,7 @@ function sync(){document.querySelectorAll('#periode button').forEach(b=>b.classL
   document.querySelectorAll('#tcmd th[data-k]').forEach(th=>{th.classList.toggle('tri',th.dataset.k===st.k);th.classList.toggle('asc',th.dataset.k===st.k&&st.asc)})}
 function rendre(){
   store.set('st',st);kpis();sync();
-  let r=L.filter(l=>dans(st.p,l.jour)&&(!st.b||l.bailleur===st.b)&&(!st.r||l.risque===st.r)&&((st.kpi!=='rouge'&&st.kpi!=='orange')||!FAIT(l)));
+  let r=L.filter(l=>dans(st.p,l.jour)&&(!st.b||l.bailleur===st.b)&&(!st.r||l.risque===st.r)&&((st.kpi!=='rouge'&&st.kpi!=='orange')||(!FAIT(l)&&l.jour>=jr(30))));
   if(st.q){const q=st.q.toLowerCase();r=r.filter(l=>[l.n_bc,l.n_nexxio,l.commune,l.motif,l.statut,l.marche,l.bailleur].join(' ').toLowerCase().includes(q))}
   r.sort((a,b)=>{let x=a[st.k]||'',y=b[st.k]||'';if(st.k==='ht'||st.k==='n_nexxio'){x=n(x);y=n(y)}if(st.k==='jour'){x+=a.heure||'';y+=b.heure||''}
     return (x<y?-1:x>y?1:0)*(st.asc?1:-1)||((b.n_nexxio||'')>(a.n_nexxio||'')?1:-1)});
@@ -1344,16 +1349,16 @@ document.querySelectorAll('#tcmd th[data-k]').forEach(th=>th.onclick=()=>{st.asc
 
 /* petits compteurs + à faire */
 (function(){
-  const sem=J.filter(l=>l.jour>=lundi(today)&&SAISI(l)), rec=J.filter(l=>l.jour>=jr(14)&&ouvert(l));
-  const m=[[J.filter(l=>l.etat==='À prendre en compte').length,'à prendre en compte','warn'],[J.filter(l=>l.etat==='Saisi'&&l.pdf_joint==='non').length,'PDF à joindre dans Nexxio','warn'],
+  const sem=J.filter(l=>l.jour>=lundi(today)&&SAISI(l));
+  const m=[[J.filter(ENCREA).length,'à prendre en compte','warn'],[J.filter(l=>l.etat==='Saisi'&&l.pdf_joint==='non').length,'PDF à joindre dans Nexxio','warn'],
 [aPlanifier().filter(x=>!((D.logements||{})[x.n_nexxio]||{}).vacant).length,'locataires à appeler pour un RDV (à planifier)',''],[sem.length,'BC cette semaine · '+e0(som(sem))+' HT','']];
   document.getElementById('minis').innerHTML=m.map(x=>`<span class="mini ${x[0]?x[2]:''}"><b>${x[0]}</b>${x[1]}</span>`).join('');
   const todo=[];
   for(const l of J){const r=[];
-    if(REPR(l))r.push('reprendre'); if(l.etat==='Accord de J attendu')r.push('accepter'); if(l.etat==='À prendre en compte')r.push('prendre');
+    if(REPR(l))r.push('reprendre'); if(l.etat==='Accord de J attendu')r.push('accepter'); if(ENCREA(l))r.push('prendre');
     if(l.etat==='Saisi'&&l.pdf_joint==='non'&&l.jour>=jr(30))r.push('pdf'); if(delai(l))r.push('delai');
     // 12/11 : RDV pris au téléphone (fiche, « RDV pris ») mais pas encore dans Nexxio : à reporter
-    if(l.n_nexxio&&etatAppels(l.n_nexxio).rdv&&!((NXC[l.n_nexxio]||{}).rdv)&&!CMDFINIE(l.n_nexxio))r.push('rdvnx');
+    if(RDVNOTER(l.n_nexxio))r.push('rdvnx');
     if(r.length&&(!FAIT(l)||r.includes('rdvnx')))todo.push({l,r,rang:r.includes('accepter')||r.includes('reprendre')?0:r.includes('prendre')||r.includes('rdvnx')?1:r.includes('delai')?2:3});}
   todo.sort((a,b)=>a.rang-b.rang||((b.l.jour+(b.l.heure||''))>(a.l.jour+(a.l.heure||''))?1:-1));
   document.getElementById('nfaire').textContent=todo.length?todo.length+' BC':'';
@@ -1364,7 +1369,7 @@ document.querySelectorAll('#tcmd th[data-k]').forEach(th=>th.onclick=()=>{st.asc
     return `<div class="tache t-${nv}" data-fbc="${esc(l.n_bc||'')}" style="cursor:pointer"><div class="ti">${IC[nv]}</div><div class="tc">
     <div class="tt"><b>${esc(l.n_bc||'?')}</b>${bai(l.bailleur)}<span class="tag">${l.n_nexxio?'Nexxio '+esc(l.n_nexxio):'non saisi'}</span></div>
     <div class="ts">${[esc(l.commune),l.ht?eur(l.ht)+' HT':'','reçu '+ilya(l.jour)].filter(Boolean).join(' · ')}</div>
-    <div class="tr">${r.includes('accepter')?'<span class="chip warn">À accepter sur l\'Extranet</span>':''}${r.includes('reprendre')?'<span class="chip bad">À reprendre</span>':''}${r.includes('prendre')?'<span class="chip warn">À prendre en compte</span>':''}${r.includes('delai')?`<span class="chip bad">Délai dépassé le ${fr(l.fin)}</span>`:''}${r.includes('pdf')?'<span class="chip">PDF à joindre</span>':''}${r.includes('rdvnx')?'<span class="chip warn">RDV pris : à mettre dans Nexxio</span>':''}${/RDV à prendre/i.test(l.motif)&&!CMDFINIE(l.n_nexxio)?'<span class="chip info">RDV à prendre</span>':''}</div>
+    <div class="tr">${r.includes('accepter')?'<span class="chip warn">À accepter sur l\'Extranet</span>':''}${r.includes('reprendre')?'<span class="chip bad">À reprendre</span>':''}${r.includes('prendre')?'<span class="chip warn">À prendre en compte</span>':''}${r.includes('delai')?`<span class="chip bad">Délai dépassé le ${fr(l.fin)}</span>`:''}${r.includes('pdf')?'<span class="chip">PDF à joindre</span>':''}${r.includes('rdvnx')?'<span class="chip warn">RDV pris : à mettre dans Nexxio</span>':''}${/RDV à prendre/i.test(l.motif)&&!ARDV(l.n_nexxio)&&!CMDFINIE(l.n_nexxio)?'<span class="chip info">RDV à prendre</span>':''}</div>
     ${resume(l.motif)?`<div class="tm" title="Cliquer pour lire le détail du robot" data-court="${esc(resume(l.motif))}" data-long="${esc(humain(l.motif))}">${esc(resume(l.motif))}</div>`:''}</div>
     <div class="ta">${l.n_bc?`<button class="bt" data-blocbc="${esc(l.n_bc)}">Expliquer au manager</button>`:''}${r.includes('accepter')&&/^[A-Za-z]\d{5}$/.test(l.n_bc||'')?extBouton(l.n_bc):''}${l.pdf?`<a class="bt p" href="${encodeURI(l.pdf)}" target="_blank">Voir le BC</a>`:''}${l.n_nexxio?`<a class="bt" href="${NXURL(l.n_nexxio)}" target="_blank">Nexxio ↗</a>`:''}</div></div>`}).join(''):'<div class="vide">Rien en attente. Tout est à jour.</div>';
   document.querySelectorAll('#faire [data-blocbc]').forEach(b=>b.onclick=()=>ficheBC(b.dataset.blocbc));
@@ -1535,15 +1540,19 @@ function planning(){
   const note=x=>{const l=L.find(l=>l.n_nexxio===x.n_nexxio);return l&&l.motif?esc(l.motif):''};
   const tb=(v,t,s,c,k,g='petit')=>`<button class="kpi ${g} ${pv===k?'on':''} ${v===0?'zero':''}" style="--c:${c}" data-v="${k}"><span class="l">${t}</span><b>${v}</b><small>${s}</small></button>`;
   // 15/11 (frère de J) : « voir les montants : combien il nous reste à planifier en CA, combien à facturer, nos
-  // chantiers en cours, pour voir le roulement ». Trois paquets qui ne se recoupent pas, au restant à facturer HT :
-  // à planifier = pris en compte sans RDV ; en cours = RDV posé (planifiée ou en cours), pas encore de rapport ;
-  // à facturer = rapport reçu, pas encore marqué facturé (la même somme que la tuile « À facturer »).
+  // chantiers en cours, pour voir le roulement ». Au restant à facturer HT.
+  // J le 08/12 (« Le même chiffre partout ») : à planifier, en cours et à facturer sont les mêmes commandes que les tuiles ;
+  // à planifier = la liste de moins de 3 mois (les plus anciennes dites à part) ; en cours = statut « En cours » de Nexxio ;
+  // planifiées = RDV posé, pas commencées, sans rapport. Une « En cours » avec rapport est aussi à facturer : comptée une fois au total.
   {const rest=x=>+(x.restant!=null?x.restant:x.ht)||0, som=l=>l.reduce((s,x)=>s+rest(x),0), fa=new Set(aF.map(x=>x.n_nexxio));
     // 15/11 (rétrospective) : une commande avec rapport n'est plus « à planifier » (déjà comptée à facturer, ou facturée)
-    const rPlan=sansRdv.filter(x=>!fa.has(x.n_nexxio)&&!(x.rapports>0)), rCours=P.filter(x=>['Planifiée','Planifié','En cours'].includes(x.statut)&&!x.rapports&&!fa.has(x.n_nexxio));
-    const parts=[['À planifier',som(rPlan),rPlan.length,'var(--orange)',`dont ${e0(som(rPlan.filter(x=>!(dcmd(x)&&dcmd(x)<jr(90)))))} de moins de 3 mois`],
-      ['Chantiers en cours',som(rCours),rCours.length,'var(--accent)',`${rCours.filter(x=>x.rdv_iso&&x.rdv_iso.slice(0,10)>=today).length} RDV à venir · ${retard.length} RDV passés sans rapport`],
-      ['À facturer',som(aF),aF.length,'var(--vert)','rapport reçu']], tot0=parts.reduce((s,p)=>s+p[1],0), tot=tot0||1;
+    const anciennes=sansRdv.filter(x=>!(x.rapports>0)&&!fa.has(x.n_nexxio)&&dcmd(x)&&dcmd(x)<jr(90));
+    const planifiees=P.filter(x=>['Planifiée','Planifié'].includes(x.statut)&&!x.rapports&&!fa.has(x.n_nexxio)), deja=cours.filter(x=>fa.has(x.n_nexxio)).length;
+    const parts=[['À planifier',som(aplan),aplan.length,'var(--orange)',`moins de 3 mois${anciennes.length?` · à part : ${anciennes.length} plus anciennes (${e0(som(anciennes))})`:''}`],
+      ['Planifiées',som(planifiees),planifiees.length,'var(--alliade)',`${planifiees.filter(x=>x.rdv_iso&&x.rdv_iso.slice(0,10)>=today).length} RDV à venir`],
+      ['Chantiers en cours',som(cours),cours.length,'var(--accent)',`${retard.length} RDV passés sans rapport en tout${deja?` · ${deja} aussi à facturer`:''}`],
+      ['À facturer',som(aF),aF.length,'var(--vert)','rapport reçu']], tot=parts.reduce((s,p)=>s+p[1],0)||1;
+    const tot0=som([...new Map([...aplan,...planifiees,...cours,...aF].map(x=>[x.n_nexxio,x])).values()]);
     document.getElementById('proul').innerHTML=`<div class="card" style="padding:12px 14px">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><b>Roulement en CA (HT, restant à facturer)</b><span class="tag">Total ${e0(tot0)}</span></div>
       <div style="display:flex;height:10px;border-radius:5px;overflow:hidden;margin:10px 0;background:var(--soft)">${parts.map(p=>`<span title="${p[0]} : ${e0(p[1])}" style="width:${(p[1]/tot*100).toFixed(1)}%;background:${p[3]}"></span>`).join('')}</div>
@@ -1573,7 +1582,8 @@ function planning(){
     epuise:['3 appels sans RDV',x=>etatAppels(x.n_nexxio).epuise],rdv:['RDV pris (à mettre dans Nexxio)',x=>etatAppels(x.n_nexxio).rdv],
     vacants:['Logements vacants',x=>(LOGS[x.n_nexxio]||{}).vacant]};
   let fap=store.get('fap','tous');if(!FAP[fap])fap='tous';
-  document.getElementById('fap').innerHTML=Object.entries(FAP).map(([k,[t,f]])=>`<button class="${k===fap?'on':''}" data-fap="${k}">${t} <b>${aplan.filter(f).length}</b></button>`).join('');
+  const base=k=>k==='rdv'?(D.planning||[]).filter(x=>RDVNOTER(x.n_nexxio)):aplan;   // 08/12 : même liste que le compteur de l'accueil
+  document.getElementById('fap').innerHTML=Object.entries(FAP).map(([k,[t,f]])=>`<button class="${k===fap?'on':''}" data-fap="${k}">${t} <b>${base(k).filter(f).length}</b></button>`).join('');
   document.querySelectorAll('#fap [data-fap]').forEach(b=>b.onclick=()=>{store.set('fap',b.dataset.fap);planning()});
   // 13/11 (J) : « j'arrive pas bien à voir quelle commande je dois planifier ». Chaque ligne dit la prochaine action ; la
   // liste est triée par urgence (RDV pris à mettre dans Nexxio, clés en main, appels...) puis de la plus ancienne à la plus récente
@@ -1584,7 +1594,7 @@ function planning(){
     if(e.n)return {p:3,t:'Rappeler le locataire ('+e.n+'/3)',c:'info'};
     return g.nom?{p:3,t:'Appeler le locataire',c:'info'}:{p:6,t:'Locataire non lu : voir le BC',c:''}};
   const ageJ=x=>{const d=dcmd(x);return d?Math.round((new Date(today)-new Date(d))/864e5):null};
-  const a=aplan.filter(cherche).filter(FAP[fap][1]).sort((u,w)=>prochaine(u).p-prochaine(w).p||((dcmd(u)||'9')<(dcmd(w)||'9')?-1:1)), rt=retard.filter(cherche), v=venir.filter(cherche), co=cours.filter(cherche);
+  const a=base(fap).filter(cherche).filter(FAP[fap][1]).sort((u,w)=>prochaine(u).p-prochaine(w).p||((dcmd(u)||'9')<(dcmd(w)||'9')?-1:1)), rt=retard.filter(cherche), v=venir.filter(cherche), co=cours.filter(cherche);
   document.getElementById('naplan').textContent=(aplan.length?aplan.length+' commande(s)':'')+(vieilles?` · ${vieilles} de plus de 3 mois dans « Qui dorment »`:'');
   // J le 12/11 : numéro du locataire (cliquable) et topo des travaux, pour prendre les RDV au téléphone
   const telF=t=>String(t).replace(/\D/g,'').replace(/(\d{2})(?=\d)/g,'$1 ');
@@ -1676,6 +1686,8 @@ function extranetLignes(){
     else if(S0.startsWith('livr')){k='att';a='Livrée : attente de la réception par Alliade';c=''}
     else if(rap){k='liv';a='Rapport reçu le '+fr(rap)+' : à livrer sur l\'Extranet';c='warn'}
     else if(!n){k='pb';a='Pas trouvée dans Nexxio';c='bad'}
+    // J le 08/12 (5133, « Non, plus de rappel ») : rapport reçu ou commande finie, plus de RDV à saisir ni à prendre
+    else if(!rdvExt&&CMDFINIE(n)){k='att';a=STFINI(STNX(n))?'Finie dans Nexxio ('+STNX(n)+')':'Rapport reçu dans Nexxio';c=''}
     else if(e.rdv_erreur){k='pb';a=e.rdv_erreur;c='bad'}   // 01/12 : RDV que le robot n'a pas pu saisir
     else if(e.rdv_ecart){k='pb';a=e.rdv_ecart;c='bad'}   // 25/11 : RDV Extranet différent de Nexxio (jamais changé seul)
     else if(rdvN&&!rdvExt){k='rdv';a='RDV du '+fr(rdvN)+' à saisir sur l\'Extranet';c='info'}
@@ -1694,7 +1706,7 @@ function lmhLignes(){const L=(D.extranet_lmh||{}).dossiers||[];
     const lib=d.etape==='CMDENV'?(devis?'Devis préalable à programmer':'À programmer'):prgm?'Programmée':(d.sous_etape_lib||d.etape||'');
     let voir='',c='';
     // audit du 08/12 (5286 facturée, « à programmer : pas de RDV ») : commande finie ou avec rapport, on le dit au lieu de demander un RDV
-    const finie=/termin|réceptionn|factur|cl[oô]tur|annul/i.test(d.statut_nexxio||'');
+    const finie=STFINI(d.statut_nexxio);
     if(n&&(prog||(prgm&&!d.rdv_nexxio))&&(finie||CMDFINIE(n))){
       voir=(finie?'Finie dans Nexxio ('+d.statut_nexxio+')':'Rapport reçu dans Nexxio')+' : encore « '+(prog?'à programmer':'programmée')+' » chez LMH';c=''}
     else if(d.rdv_ecart){voir='RDV différent : '+d.rdv_ecart;c=''}   // J le 26/11 (5301, « Nexxio fait foi ») : info, plus une alerte
@@ -1899,7 +1911,7 @@ function evoVue(){const el=document.getElementById('evo');if(!el)return;const E=
     v=V.map(x=>x[c]), mn=Math.min(...v), mx=Math.max(...v), w=120, h=28,
     pts=v.map((y,i)=>(i?'L':'M')+(i*w/Math.max(1,v.length-1)).toFixed(1)+' '+(h-3-(mx>mn?(y-mn)/(mx-mn):.5)*(h-6)).toFixed(1)).join(' ');
     return `<tr><td><b>${nom}</b> <span class="tag">${a[c+'_n']} ${quoi}</span></td><td class="num"><b>${e0(a[c])}</b></td><td class="num">${ec(il(1))}</td><td class="num">${ec(il(7))}</td><td class="num">${V.length>1?ec(V[0])+' <span class="tag">le '+fr(V[0].j)+'</span>':pas}</td><td>${v.length>1?`<svg viewBox="0 0 ${w} ${h}" style="width:120px;height:28px;display:block"><path d="${pts}" fill="none" stroke="var(--muted)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`:''}</td></tr>`};
-  el.innerHTML=ligne('fact','À facturer','commandes')+ligne('enc','À encaisser','factures')+ligne('plan','À planifier','commandes')||'<tr><td colspan="6" class="vide">Pas encore de relevé.</td></tr>';
+  el.innerHTML=ligne('fact','À facturer','commandes')+ligne('enc','À encaisser','factures')+ligne('plan','À planifier (toutes anciennetés)','commandes')||'<tr><td colspan="6" class="vide">Pas encore de relevé.</td></tr>';
   document.getElementById('nevo').textContent=E.length?`${E.length} jour${E.length>1?'s':''} relevé${E.length>1?'s':''}`:''}
 setTimeout(()=>{try{evoVue()}catch(e){console.error('évolution',e)}},0);
 // 15/11 (roadmap « Suivi des paiements clients ») : factures et avoirs « Envoyé » dans Nexxio (pas encore pointés « Payé »),
@@ -2045,6 +2057,7 @@ function prochaineEtape(n,pl){pl=pl||{};const ap=aPlanifier().some(x=>x.n_nexxio
   else t=pl.statut?`Rien à faire pour l’instant (statut ${esc(pl.statut)}).`:'';
   return t?`<div class="pe ${c}"><b>Prochaine étape</b> <span>${t}</span></div>`:''}
 function fiche(n){const o=NX[n];if(!o)return;__fi=n;recentAjout(n);const pl=o.pl||{},s=o.sst||{},b=o.bc||{},dvx=o.dv||{},x=Object.assign({},dvx,b,s,pl);
+  if(!pl.statut&&!s.statut&&b.nx&&b.nx.statut)x.statut=b.nx.statut;   // 08/12 : annulée : le statut Nexxio, pas celui du journal
   const cout=D.couts&&D.couts[n]!=null?D.couts[n]:null, ht=x.ht!=null&&x.ht!==''?+x.ht:null;
   const c=(l,v)=>v||v===0?`<div><small>${l}</small>${v}</div>`:'';
   document.getElementById('fichein').innerHTML=`<h3><span>${o.dv&&!o.pl&&!o.sst?'Devis':'Commande'} ${esc(n)} ${bai(x.client||x.bailleur)}</span><button class="btn" id="ffermer">Fermer</button></h3>${o.pl||o.sst||o.bc?frise(n,s,b,pl):''}${prochaineEtape(n,pl)}
@@ -2696,7 +2709,6 @@ document.getElementById('bap-ok').onclick=()=>{const d=document.getElementById('
   const l=FAC.filter(f=>(f.recu||'').slice(0,10)<d&&!PAY.get(f.fichier));l.forEach(f=>PAY.set(f.fichier,true));m.textContent=l.length+' facture(s) marquée(s) payée(s)';facturesVue()};
 
 /* ---------- rapports en retard (J le 11/11) : RDV d'agenda passé, pas de rapport Nexxio depuis ---------- */
-const FINI=x=>/factur|clotur|clôtur|annul|réceptionn|termin/i.test(x||'');
 let RETTXT={};
 function retardVue(){
   const eqSel=document.getElementById('rt-eq').value, j=+document.getElementById('rt-j').value, P=PER_RT.get(), lim=jr(j);
@@ -2793,7 +2805,7 @@ const avantPlanif=x=>/^(prise en compte|à prendre en compte|en création|brouil
 function sstVue(){
   const S=D.sst||[], q=(document.getElementById('qs').value||'').toLowerCase();
   const PS=PER_SST.get(), C=S.filter(x=>dansP(x.date||'',PS));
-  const clos=x=>/clotur|clôtur|factur|termin|réceptionn/i.test(x.statut||'');
+  const clos=x=>STFINI(x.statut);
   const par={};
   for(const x of C){const noms=Object.keys(x.sst||{});
     const T=noms.reduce((s,k)=>s+(x.sst[k]||0),0);
@@ -3255,7 +3267,7 @@ function troisColonnes(){const el=document.getElementById('trois');if(!el)return
   const ligne=l=>{const n=l.n_nexxio&&NX[l.n_nexxio]?l.n_nexxio:'',cle=n||l.n_bc;return `<li data-t3="${esc(cle)}" data-bc="${esc(l.n_bc||'')}"><b>${esc(l.n_bc||l.n_nexxio||'?')}</b> ${bai(l.bailleur||'')} <span class="t3c">${esc(l.commune||'')}</span></li>`};
   const arr=L.filter(l=>(l.arrive||l.jour)===today&&VRAI(l)&&!(!l.pdf&&DCMD[l.n_nexxio]&&DCMD[l.n_nexxio]<today)).sort((a,b)=>((b.heure||'')>(a.heure||''))?1:-1);
   const etat=l=>AUVERT(l)?'<span class="chip ok">classé</span>':REPR(l)?'<span class="chip bad">à reprendre</span>':l.etat==='Accord de J attendu'?'<span class="chip warn">ton accord</span>':l.etat==='À prendre en compte'?'<span class="chip warn">en création</span>':'<span class="chip ok">pris en compte</span>';
-  const faire=L.filter(l=>((REPR(l)||l.etat==='Accord de J attendu')&&l.jour>=jr(30)&&!FAIT(l))||(l.etat==='À prendre en compte'&&l.jour>=jr(14))).sort((a,b)=>(a.jour>b.jour)?1:-1);
+  const faire=L.filter(l=>((REPR(l)||l.etat==='Accord de J attendu')&&l.jour>=jr(30)&&!FAIT(l))||(ENCREA(l)&&l.jour>=jr(14))).sort((a,b)=>(a.jour>b.jour)?1:-1);
   const dc=x=>DCMD[x.n_nexxio]||(L.find(l=>l.n_nexxio===x.n_nexxio)||{}).jour||'';   // même règle que « À planifier » du Planning : moins de 3 mois, sans rapport ni RDV d'agenda
   const PL=aPlanifier();   // les plus anciennes d'abord, avec leur ancienneté
   const pla=PL.map(x=>({x,g:(D.logements||{})[x.n_nexxio]||{}})).sort((a,b)=>(a.g.vacant?1:0)-(b.g.vacant?1:0));
@@ -3304,13 +3316,13 @@ function accueil(){const el=document.getElementById('acc');if(!el)return;
    {t:'Rendez-vous',h:'Commandes à caler, rapports à attendre',b:'Ouvrir le planning',go:'planning',L:[['Commandes à planifier','Commandes à planifier'],['Encore à prendre en compte','Encore à prendre en compte'],['Rendez-vous sans rapport','Relances'],['Rendez-vous pris à noter dans Nexxio','@rdvnx']]},
    {t:'À facturer',h:'Du rapport à la facture',b:'Ouvrir la facturation',go:'fact',L:[['Factures à faire','Factures à faire'],['Terminées sans facture','Terminées, pas encore facturées'],['Rapports à envoyer au bailleur','Rapports à envoyer au bailleur']]},
    {t:'À relancer',h:'Argent et suivis en attente',b:'Voir les relances',go:'relf',L:[['Factures impayées (plus de 60 jours)','Factures impayées en retard'],['Relances des bailleurs','Relances des bailleurs'],['À suivre (mises de côté)','À suivre']]}];
-  el.innerHTML='<h2>Aujourd’hui</h2><div class="c-g">'+CARTES.map((c,i)=>{const L=c.L.map(([n,s])=>{const f=get(s);return [n,s==='Relances'?aRetard().length:s==='@rdvnx'?(D.planning||[]).filter(x=>etatAppels(x.n_nexxio).rdv&&!x.rdv&&!CMDFINIE(x.n_nexxio)).length:(f?f.n:0),s]}).filter(x=>x[1]);
+  el.innerHTML='<h2>Aujourd’hui</h2><div class="c-g">'+CARTES.map((c,i)=>{const L=c.L.map(([n,s])=>{const f=get(s);return [n,s==='Relances'?aRetard().length:s==='@rdvnx'?(D.planning||[]).filter(x=>RDVNOTER(x.n_nexxio)).length:(f?f.n:0),s]}).filter(x=>x[1]);
     const bt=c.u?(L.length?'Ouvrir la première':''):c.b;
     return `<section class="c ${c.u&&L.length?'u':''}"><div class="c-t"><h3>${c.t}</h3></div><div class="c-h">${c.h}</div><div class="c-l">${L.length?L.map(x=>{const it=itemsDe(x[2]);return `<div class="c-r" data-ac="${esc(x[2])}"><b>${x[1]}</b><span>${x[0]}</span><small>${it.length?'▾':'›'}</small></div>${it.length?`<div class="c-it" hidden>${it.map(([k,t])=>`<div class="c-i" data-k="${esc(k)}"><b>${esc(k)}</b><span>${esc(t)}</span></div>`).join('')}<div class="c-all" data-all="${esc(x[2])}">Voir toute la liste ›</div></div>`:''}`}).join(''):'<div class="c-vide">Rien à faire ici.</div>'}</div>${bt?`<button class="c-b" data-card="${i}">${bt}</button>`:''}</section>`}).join('')+'</div>';
   // 24/11 : les premières commandes de chaque ligne, cliquables vers leur fiche (comme « À faire par toi » avant l'accueil en cartes)
   function itemsDe(s){let L2=[];
     if(s==='Relances')L2=aRetard().sort((a,b)=>a._der<b._der?-1:1).slice(0,6).map(x=>[x.n_nexxio,(x.commune||'')+' · RDV du '+fr(x._der)]);
-    else if(s==='@rdvnx')L2=(D.planning||[]).filter(x=>etatAppels(x.n_nexxio).rdv&&!x.rdv&&!CMDFINIE(x.n_nexxio)).slice(0,6).map(x=>[x.n_nexxio,x.commune||'']);
+    else if(s==='@rdvnx')L2=(D.planning||[]).filter(x=>RDVNOTER(x.n_nexxio)).slice(0,6).map(x=>[x.n_nexxio,x.commune||'']);
     else{const f=get(s);if(f)L2=(f.liste||[]).slice(0,6).map(h=>{const d=document.createElement('div');d.innerHTML=h;const li=d.querySelector('[data-fiche]'),k=li?li.dataset.fiche:'',t=d.textContent.replace(/\s+/g,' ').trim();return [k,t.replace(k,'').trim()]}).filter(x=>x[0])}
     return L2}
   const ouvre=k=>{if(NX[k])fiche(k);else ficheBC(k)};
@@ -3320,7 +3332,7 @@ function accueil(){const el=document.getElementById('acc');if(!el)return;
     if(g==='rel'){onglet('sst');svue='rel';svues();const sp=document.querySelector('#per-rl select');if(sp){sp.value='mp';sp.onchange()}window.scrollTo(0,0);return}
     if(g==='relf'){onglet('planning');actionsFact();const e=document.getElementById('frel');if(e){e.classList.remove('ferme');e.scrollIntoView({behavior:'smooth'})}return}
     if(g==='etat'){onglet('chiffres');cvue('rob');const er=document.getElementById('etatrobot');if(er){er._ouv=true;document.getElementById('etat-l').hidden=false;er.scrollIntoView()}return}
-    if(g){pv=g;store.set('pv',g);if(g==='fact')store.set('ffact','toutes');onglet('planning');planning();window.scrollTo(0,0);telListe();return}
+    if(g){if(f.titre==='rdvnx')store.set('fap','rdv');pv=g;store.set('pv',g);if(g==='fact')store.set('ffact','toutes');onglet('planning');planning();window.scrollTo(0,0);telListe();return}
     const m=/data-fiche="([^"]+)"/.exec((f.liste||[])[0]||'');if(m&&NX[m[1]])fiche(m[1])};
   const cible=a=>a==='@rdvnx'?{go:'aplan',titre:'rdvnx'}:a==='Relances'?{go:'retard',titre:'Relances'}:get(a)||(a==='Relances des bailleurs'?{titre:'Relances des bailleurs'}:null);
   el.querySelectorAll('.c-r').forEach(r=>r.onclick=()=>{const nx=r.nextElementSibling;if(nx&&nx.classList.contains('c-it')){nx.hidden=!nx.hidden;const sm=r.querySelector('small');if(sm)sm.textContent=nx.hidden?'▾':'▴';return}const f=cible(r.dataset.ac);if(f)va(f)});
@@ -3408,7 +3420,7 @@ function journee0(){
   const PLN=aPlanifier(), occ=PLN.filter(x=>!(LG[x.n_nexxio]||{}).vacant), vac=PLN.filter(x=>(LG[x.n_nexxio]||{}).vacant);   // même liste que la tuile À planifier du Planning
   const l1=[...occ.map(x=>{const g=LG[x.n_nexxio]||{},e=etatAppels(x.n_nexxio);return li(x.n_nexxio,`${esc(x.commune||'')} · appeler ${esc(g.nom||'le locataire')}${e.n?` (${e.n}/3 appel${e.n>1?'s':''}${e.der.r?' · '+esc(e.der.r):''})`:''}`)}),
     ...vac.map(x=>li(x.n_nexxio,`${esc(x.commune||'')} · logement vacant : clés à l'agence${CLES.get(x.n_nexxio)?' (récupérées)':''}`))];
-  const enCrea=L.filter(l=>l.jour>=debut&&l.etat==='À prendre en compte');
+  const enCrea=L.filter(l=>l.jour>=debut&&ENCREA(l));
   // 2. rapports arrivés depuis la veille : à envoyer au bailleur (case « envoyé » partagée)
   const raps=RAP.filter(r=>(r.date||'')>=debut&&!ENV.get(r.n_nexxio));
   const vusR=new Set(), l2=raps.filter(r=>!vusR.has(r.n_nexxio)&&vusR.add(r.n_nexxio)).map(r=>{const x=NXP[r.n_nexxio]||NXC[r.n_nexxio]||{};
@@ -3420,7 +3432,7 @@ function journee0(){
   const l3=[...nouv,...pretes.filter(x=>!nouv.includes(x))].map(x=>li(x.n_nexxio,`${esc(x.commune||'')} · ${eur(x.restant)}${fsst(x.n_nexxio).length?' · facture SST reçue':''}${nouv.includes(x)?' · rapport reçu '+nomJ:''}`));
   // 4. relances : RDV passés sans rapport (même liste que la tuile du Planning, sans borne de 60 jours depuis le 20/11) ; RDV pris au téléphone pas encore dans Nexxio
   const ret=aRetard();
-  const rdvnx=P.filter(x=>etatAppels(x.n_nexxio).rdv&&!x.rdv&&!CMDFINIE(x.n_nexxio));
+  const rdvnx=P.filter(x=>RDVNOTER(x.n_nexxio));
   // 5. blocages : BC à reprendre, commandes Extranet en attente d'accord
   const bloc=L.filter(l=>(REPR(l)||l.etat==='Accord de J attendu')&&l.jour>=jr(30)&&!FAIT(l));
   // 6. alertes (14/11, roadmap : accueil « à faire, alertes, chiffres ») : tâche du robot en retard, erreur du jour, test ou
