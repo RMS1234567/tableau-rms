@@ -1181,7 +1181,9 @@ const AG_N={};(D.agenda||[]).forEach(e=>{if(e.n_nexxio)(AG_N[e.n_nexxio]=AG_N[e.
   if(e){x.rdv_iso=e.debut;x.rdv=fr(e.debut.slice(0,10))+' à '+e.debut.slice(11,16)+' (agenda '+e.equipe+')';x.rdv_agenda=1}}});
 /* vu le 08/12 (J, 5263 réceptionnée avec 2 rapports, encore « RDV pris : à mettre dans Nexxio ») : commande avec un rapport reçu, ou
    terminée, réceptionnée, facturée, clôturée, annulée (liste de la règle 16) : plus aucun rappel de RDV à prendre ni à noter */
-const CMDFINIE=n=>{const x=NXC[n]||{};return x.rapports>0||/termin|réceptionn|factur|cl[oô]tur|annul/i.test(x.statut||'')};
+// les annulées sont retirées du planning et des sous-traitants : leur statut n'est connu que par la ligne du journal (l.nx, lu dans le suivi)
+const NXL={};L.forEach(l=>{if(l.n_nexxio&&l.nx)NXL[l.n_nexxio]=l.nx});
+const CMDFINIE=n=>[NXC[n],NXL[n]].some(x=>x&&(x.rapports>0||/termin|réceptionn|factur|cl[oô]tur|annul/i.test(x.statut||'')));
 const AVANT=/^(en création|brouillon|à confirmer|à prendre en compte|prise en compte|en analyse)$/i;
 function AUTO(l){if(l.risque!=='rouge'&&l.risque!=='orange')return '';
   const x=(l.n_nexxio&&NXC[l.n_nexxio])||((PAR_BC[NRB(l.n_bc)]||[])[0]);if(!x)return '';
