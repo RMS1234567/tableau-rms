@@ -2279,7 +2279,7 @@ function agendaRedit(n,o,pl,s){const a=o.ag||[];if(a.length!==1||!pl.rdv_iso)ret
   return !ecartsAgenda().some(x=>x.n===n)}
 function planEtat(n){const d=planDem(n), a=(D.actions||{})['plan:'+n], ts=+(()=>{try{return localStorage.getItem('ts:plan:'+n)}catch(e){return 0}})()||0;
   const res=a&&(!d||a.ts>=ts)?a:null;
-  if(d&&!res)return `<span class="chip info">Demande envoyée</span> RDV le ${fr(d.d)} à ${esc(d.h)}${d.sst?' · '+esc(d.sst):''}${d.sms?' · SMS au locataire'+(ANN[d.a]?' : '+ANN[d.a].toLowerCase():''):''}${d.mail?' · mail au gestionnaire':''}<span class="b2">Le robot la fait à son prochain passage (toutes les 10 minutes), puis le résultat s'affiche ici. <a href="#" id="pf-annuler">Annuler la demande</a></span>`;
+  if(d&&!res)return `<span class="chip info">Demande envoyée</span> RDV le ${fr(d.d)} à ${esc(d.h)}${d.sst?' · '+esc(d.sst):''}${ANN[d.a]?' · annoncé : '+ANN[d.a].toLowerCase():''}${d.sms?' · SMS au locataire':''}${d.mail?' · mail au gestionnaire':''}<span class="b2">Le robot la fait à son prochain passage (toutes les 10 minutes), puis le résultat s'affiche ici. <a href="#" id="pf-annuler">Annuler la demande</a></span>`;
   if(res&&res.etat==='en cours')return '<span class="chip info">En cours</span> <span class="tag">le robot planifie ; si cela reste ainsi plus de 30 min : vérifier le RDV dans Nexxio avant de recliquer</span>';
   const court=res&&res.etat==='ok'&&!res.attention?planCourt(res.message):null;
   if(court)return `<span class="chip ok">Fait</span> <b>${esc(court)}</b>`+replie(`<span class="b2">${esc(res.message)}</span><span class="b2">le ${fr((res.quand||'').slice(0,10))} à ${esc((res.quand||'').slice(11,16))}${res.par?' · demandé par '+esc(res.par):''}</span>`);
@@ -2417,10 +2417,10 @@ function lierPlanif(n){const go=document.getElementById('pf-go');if(!go)return;c
 const JRS=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
 function waApercu(n,pl){const r=String((pl&&pl.rdv_iso)||''),d=new Date(r.slice(0,10)+'T12:00');
   const cli={LMH:'Lyon Métropole Habitat',GLH:'Grand Lyon Habitat',INLI:"In'li",ALLIADE:'Alliade Habitat'}[String(pl.bailleur||'').toUpperCase()]||String(pl.client||'votre bailleur');
-  const m=String(pl.adresse||'').split(' - ').map(x=>x.trim()),cp=m.findIndex(x=>/^\d{5}./.test(x)),adr=cp>=0?m.slice(0,cp+1).join(', '):'votre logement';
+  const m=String(pl.adresse||'').split(' - ').map(x=>x.trim()),cp=m.findIndex(x=>/^\d{5}./.test(x)),adr=cp>=0?m.slice(0,cp+1).join(', '):'';
   const h=r.length>10&&r.slice(11,16)!=='00:00'?'à '+r.slice(11,13)+' h '+r.slice(14,16):'dans la journée';
   // 02/12 (J, case « Aucun numéro ») : les messages WhatsApp ne donnent plus de numéro à rappeler, le locataire répond sur WhatsApp
-  return `Bonjour, RMS BATIMENT, mandaté par ${cli}, interviendra dans votre logement au ${adr} le ${JRS[d.getDay()]} ${fr(r.slice(0,10))} ${h}. En cas d'empêchement, merci de nous répondre sur ce message. Cordialement, RMS BATIMENT`}
+  return `Bonjour, RMS BATIMENT, mandaté par ${cli}, interviendra dans votre logement${adr?' au '+adr:''} le ${JRS[d.getDay()]} ${fr(r.slice(0,10))} ${h}. En cas d'empêchement, merci de nous répondre sur ce message. Cordialement, RMS BATIMENT`}
 // 15/11 soir : demande de créneau au locataire (commande à planifier), ouverte dans WhatsApp, envoyée par J lui-même
 function waCreneau(pl){const cli={LMH:'Lyon Métropole Habitat',GLH:'Grand Lyon Habitat',INLI:"In'li",ALLIADE:'Alliade Habitat'}[String(pl.bailleur||'').toUpperCase()]||String(pl.client||'votre bailleur');
   const m=String(pl.adresse||'').split(' - ').map(x=>x.trim()),cp=m.findIndex(x=>/^\d{5}./.test(x)),adr=cp>=0?m.slice(0,cp+1).join(', '):'';
