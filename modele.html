@@ -2353,8 +2353,8 @@ function planControle(n,f){
     else att.push('BC non lu : téléphone du locataire inconnu ici')}
   else{const nums=(g.tels||[]).map(t=>String(t).replace(/\D/g,'').replace(/^33(?=\d{9}$)/,'0')).filter(t=>/^0[1-9]\d{8}$/.test(t));
     const mob=nums.some(t=>/^0[67]/.test(t));
-    if(f.sms&&!mob)att.push(`il manque un portable du locataire sur le BC (${nums.length?'fixe seulement':'aucun téléphone'}) : le RDV sera posé sans SMS`);
-    else if(f.sms)ok.push(nxNon?'portable absent de Nexxio mais présent sur le BC : le robot le pose au clic':'portable du locataire présent sur le BC')}
+    if(f.sms&&!mob)att.push(`il manque un portable du locataire sur le BC et dans Nexxio (${nums.length?'fixe seulement':'aucun téléphone'}) : le RDV sera posé sans SMS`);
+    else if(f.sms)ok.push(nxNon?'portable absent de Nexxio mais présent sur le BC : le robot le pose au clic':'portable du locataire présent'+((g.tels_nx||[]).length?' (ajouté dans Nexxio)':' sur le BC'))}
   const noms=f.noms.map(x=>x.toLowerCase());
   if(!f.sst)att.push('aucun sous-traitant saisi : aucun ne sera ajouté, et pas d\'événement dans un agenda');
   else if(!noms.includes(f.sst.toLowerCase()))att.push(`sous-traitant « ${f.sst} » absent de la liste de Nexxio : à choisir dans la liste, sinon rien n'est planifié`);
@@ -2468,7 +2468,7 @@ function waCreneauBloc(n,pl){const g=(D.logements||{})[n]||{};
   // 08/12 (J : « laisse-moi juste le WhatsApp ») : le bouton SMS de la fiche est retiré ; WhatsApp est proposé partout où il l'était
   if(!pl||g.vacant||!(aPlanifier().some(x=>String(x.n_nexxio)===String(n))||(g.nom&&!pl.rdv&&!CMDFINIE(n))))return '';
   const mob=[...new Set((g.tels||[]).map(t=>String(t).replace(/\D/g,'').replace(/^33(?=[67])/,'0')).filter(t=>/^0[67]\d{8}$/.test(t)))];
-  if(!mob.length)return `<div class="s wa"><h4>Demander un créneau par WhatsApp</h4><div class="tag">Pas de portable pour ce locataire : appeler (WhatsApp impossible).</div></div>`;
+  if(!mob.length)return `<div class="s wa"><h4>Demander un créneau par WhatsApp</h4><div class="tag">Pas de portable pour ce locataire (BC ni Nexxio) : appeler (WhatsApp impossible). Un portable ajouté dans Nexxio arrive ici en quelques minutes.</div></div>`;
   return `<div class="s wa"><h4>Demander un créneau par WhatsApp</h4>
     <textarea id="wc-txt" rows="4" style="width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card,transparent);color:inherit">${esc(waCreneau(pl))}</textarea>
     <div class="pf" style="margin-top:6px"><label>Portable<select id="wc-t">${mob.map(t=>`<option value="${t}">${telAff(t)}</option>`).join('')}</select></label>
@@ -2520,6 +2520,8 @@ function appelInfo(s){const [d,r]=String(s||'').split('|');return {d:d||'',r:r||
 function etatAppels(n){const a=appels(n).map(appelInfo), der=a[a.length-1];
   return {n:a.length, der, rdv:a.some(x=>x.r==='RDV pris'), jamais:!a.length, epuise:a.length>=3&&!a.some(x=>x.r==='RDV pris')}}
 function telAff(t){return String(t).replace(/\D/g,'').replace(/(\d{2})(?=\d)/g,'$1 ')}
+// J le 09/12 : d'où vient le numéro : le BC, ou Nexxio (numéro ajouté à la main sur la commande)
+const telNx=(g,t)=>((g&&g.tels_nx)||[]).includes(String(t).replace(/\D/g,'').replace(/^33/,'0'))?' <span class="tag">ajouté dans Nexxio</span>':'';
 function rdvLoc(n,pl){const g=(D.logements||{})[n], a=appels(n), com=NOTE.get('com:'+n);
   const aPrendre=g&&!g.vacant&&g.nom&&!(pl&&pl.rdv)&&!CMDFINIE(n);
   if(!aPrendre&&!a.length&&!com)return '';
@@ -2527,7 +2529,7 @@ function rdvLoc(n,pl){const g=(D.logements||{})[n], a=appels(n), com=NOTE.get('c
   const ligne=i=>{const x=appelInfo(a[i]);return `<div class="appel"><span>Appel ${i+1}</span>${a[i]?`<input type="datetime-local" data-app="${i}" value="${esc(x.d)}"><span class="chip ${x.r==='RDV pris'?'ok':x.r?'warn':''}">${esc(x.r||'appelé')}</span><button class="btn" data-app-x="${i}" title="Effacer cet appel">×</button>`
     :(i===a.length?ISSUES.map(r=>`<button class="btn" data-app-now="${esc(r)}">${esc(r)}</button>`).join(''):'<span class="tag">—</span>')}</div>`};
   return `<div class="s rdvloc"><h4>RDV locataire${aPrendre?' à prendre':''}</h4>
-    ${g&&g.nom?`<div><b>${esc(g.nom)}</b>${(g.tels||[]).map(t=>` · <a href="tel:${esc(String(t).replace(/\D/g,''))}">${esc(telAff(t))}</a>`).join('')||' · <span class="chip warn">pas de téléphone sur le BC</span>'}</div>`:''}
+    ${g&&g.nom?`<div><b>${esc(g.nom)}</b>${(g.tels||[]).map(t=>` · <a href="tel:${esc(String(t).replace(/\D/g,''))}">${esc(telAff(t))}</a>${telNx(g,t)}`).join('')||' · <span class="chip warn">pas de téléphone sur le BC ni dans Nexxio</span>'}</div>`:''}
     <div class="appels"><small>Tentatives d'appel</small>${[0,1,2].map(ligne).join('')}</div>
     <small>Commentaire</small><textarea id="fcom" rows="3" placeholder="Ce que le locataire a dit, ses disponibilités, messagerie...">${esc(com)}</textarea>
     <small class="tag">Enregistré sur ce PC et partagé avec les autres si le partage des coches est activé.</small></div>`}
