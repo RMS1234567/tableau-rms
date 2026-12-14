@@ -1422,7 +1422,7 @@ arretVue();setInterval(arretVue,60000);
   const sv=(D.etat_robot||[]).find(x=>/^Surveillant \(GitHub\)/.test(x.titre)&&x.etat==='bad');   // le filet de sécurité lui-même est coupé : personne ne serait prévenu
   if(sv)a.push(`<b>Surveillant</b> : ${esc(sv.detail)}`);
   const fil=(D.etat_robot||[]).find(x=>x.titre==='Fichiers de données illisibles'&&x.etat==='bad');
-  if(fil)a.push(`<b>Fichier de données illisible</b> : ${esc(fil.exemples.join(' · '))}`);
+  if(fil)a.push(`<b>Fichier de données à restaurer ou à vérifier</b> : ${esc(fil.exemples.join(' · '))}`);
   (D.etat_robot||[]).filter(x=>x.etat==='bad'&&/^(Sous-traitants des commandes|Rapports d'intervention|Agendas Google|Factures des sous-traitants|Factures émises)/.test(x.titre)).forEach(x=>a.push(`<b>${esc(x.titre)}</b> pas relu(es) à temps : ${esc(x.detail)}.`));
   document.getElementById('alerte-cx').innerHTML=a.join('<br>');
 })();
