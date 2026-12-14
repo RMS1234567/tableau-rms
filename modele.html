@@ -1211,7 +1211,7 @@ const PAY=flag('pay:'), BAP=flag('bap:'), VIEUX=flag('vieille:');   // 19/11 (J,
    // 13/11 (J) : facture de sous-traitant payée (bon à payer), clé = nom du fichier de la facture   // env: rapport envoyé au bailleur (12/11)
 // 12/11 (J) : aussi les commentaires (« com: ») et les tentatives d'appel au locataire (« app: »), partagés de la même façon
 // « imp: » (cases d'impression retirées le 02/12) reste partagé : les coches déjà écrites ne sont pas effacées
-const CO_P=['imp:','ok:','fact:','dev:','cles:','env:','com:','app:','pay:','bap:','plan:','aff:','ext:','wa:','wam:','wac:','mgr:','mnom:','prop:','suiv:','vue:','diag:','clicpb:','serie:','tel:','dvbc:','ali:','vieille:'], CO_TXT=['dvbc:','ali:','com:','app:','serie:','plan:','aff:','ext:','wa:','wam:','wac:','mgr:','mnom:','suiv:','vue:','diag:','clicpb:','tel:'];   // mgr: question au manager (16/11)   // wam: WhatsApp ouvert à la main (15/11 soir)   // wa: WhatsApp RDV (15/11)   // plan: demande de planification (13/11)
+const CO_P=['imp:','ok:','fact:','dev:','cles:','env:','com:','app:','pay:','bap:','plan:','aff:','part:','ext:','wa:','wam:','wac:','mgr:','mnom:','prop:','suiv:','vue:','diag:','clicpb:','serie:','tel:','dvbc:','ali:','vieille:'], CO_TXT=['dvbc:','ali:','com:','app:','serie:','plan:','aff:','part:','ext:','wa:','wam:','wac:','mgr:','mnom:','suiv:','vue:','diag:','clicpb:','tel:'];   // mgr: question au manager (16/11)   // wam: WhatsApp ouvert à la main (15/11 soir)   // wa: WhatsApp RDV (15/11)   // plan: demande de planification (13/11)
 const NOTE={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},
   set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k);localStorage.setItem('ts:'+k,Date.now())}catch(e){}coSave(k)}};
 // 02/12 (J : « lorsqu'on clique sur ouvrir dans WhatsApp ça nous amène au bon numéro du sous-traitant et on a juste à leur
@@ -2287,6 +2287,74 @@ const partZero=x=>{const r=x&&x.sst;return !!r&&typeof r==='object'&&Object.keys
 function partZeroBloc(n,s,ht){if(!s||!partZero(Object.assign({},s,{ht:ht!=null?ht:s.ht})))return '';
   const ag=Object.values((D.couts_eq||{})[n]||{}).reduce((t,v)=>t+(v||0),0);
   return `<div class="s note"><h4>Part à 0 € dans Nexxio</h4>Part Nexxio : ${Object.entries(s.sst).map(([k,v])=>esc(k)+' '+eur(v||0)).join(' · ')}<br>HT de la commande : ${eur(ht!=null?ht:s.ht)}<br>Prix d'agenda : ${ag?eur(ag):'aucun'}<br><small>Le bouton Planifier pose un ratio 0 (correction en cours) : ce 0 € n'est pas une marge. Rien n'est corrigé d'ici.</small></div>`}
+/* ---------- bouton « Changer la part » (J, 14/12 : « Un pourcentage pour la commande », « Il me propose, un clic chacune », « Il continue sur mon clic » pour une
+   confirmation de RDV). Coche partagée part:<n> = {sst, pct (entier 1 à 100), ht, part (nombres vus par J), par}. Un clic = une commande, jamais « tout appliquer ».
+   Mêmes règles que « Affecter » : pas de 2e clic tant que la demande attend ; « Réessayer » seulement si etat « erreur » et ecrit exactement false ; tout autre résultat
+   présent = « À vérifier dans Nexxio », sans bouton ; « en cours » compté depuis res.quand ; ancien résultat jamais pris pour la réponse au nouveau clic ; messages du
+   robot affichés tels quels (esc). « par » est obligatoire : pas de bouton actif dans le fichier HTML local. */
+const PART_TXT='Un pourcentage du prix de chaque ligne de ce sous-traitant. Rien n\'est envoyé.';
+const PART_JAMAIS='pourcentage jamais essayé dans Nexxio';
+const partDem=n=>{try{const v=NOTE.get('part:'+n);return v?JSON.parse(v):null}catch(e){return null}};
+const partVus=()=>{const P=Object.values(D.parts_zero||{})[0];return (P&&P.pct_vus)||[100]};
+const partPctOk=v=>/^\d{1,3}$/.test(String(v).trim())&&+v>=1&&+v<=100;
+function partRaison(n,pl,s,ht){const st=(pl&&pl.statut)||(s&&s.statut)||'';
+  if(!['Prise en compte','Planifiée','En cours'].includes(st))return 'statut '+st;
+  if(String(n)==='4029')return 'F64715';
+  const noms=Object.keys((s&&s.sst)||{}).filter(x=>!/lakchiri|gestion bureau/i.test(x));
+  if(noms.length!==1)return noms.length?'plusieurs sous-traitants':'aucun sous-traitant';
+  if(+((pl&&pl.rapports)||0)>0)return 'rapport';
+  if((s&&(s.factures||[]).length)||((typeof FACT_SST!=='undefined'&&FACT_SST[n])||[]).length)return 'facture de sous-traitant citée';
+  const am=(D.alliade_modifs||{})[n];if(am&&am.etat&&am.etat!=='ok'&&am.etat!=='sans_objet')return 'modification Alliade en attente';
+  if(ht==null||isNaN(ht))return 'total non lu';
+  if(!partLue(s.sst[noms[0]]))return 'part non lue';
+  const lj=(typeof L!=='undefined'?L:[]).filter(l=>l.n_nexxio===n&&l.risque);if(lj.length&&lj[lj.length-1].risque==='rouge')return 'BC rouge';
+  if(typeof suivLire==='function'&&suivLire(n))return 'dans « À suivre »';
+  if((D.fnx||[]).some(f=>f.n_nexxio===n))return 'déjà facturée dans Nexxio';
+  return ''}
+const partLue=v=>typeof v==='number'&&isFinite(v);   // manager, 14/12 : une part absente ou illisible n'est jamais montrée ni envoyée comme 0 ; un vrai 0 lu reste 0
+const partRefus=a=>!!a&&(a.etat==='erreur'||a.etat==='refusé')&&a.ecrit===false;   // 14/12 : état « refusé » (refus avant toute écriture) = comme erreur + ecrit false
+const partApres=a=>!!a&&!partRefus(a);
+const partEnAttente=n=>{const d=partDem(n),a=(D.actions||{})['part:'+n],ts=+(()=>{try{return localStorage.getItem('ts:part:'+n)}catch(e){return 0}})()||0;return !!d&&!(a&&a.ts>=ts)};
+function partEtat(n){const d=partDem(n),a=(D.actions||{})['part:'+n],ts=+(()=>{try{return localStorage.getItem('ts:part:'+n)}catch(e){return 0}})()||0;
+  const res=a&&(!d||a.ts>=ts)?a:null;
+  if(d&&!res)return `<span class="chip info">Demande envoyée</span> ${esc(d.sst||'')} à ${esc(d.pct)} % <span class="tag">le robot passe dans 1 à 2 min ; si le journal des BC est suspect, le clic attend</span>`;
+  if(!res)return '';
+  const q=res.quand?`<span class="b2">le ${fr(String(res.quand).slice(0,10))} à ${esc(String(res.quand).slice(11,16))}</span>`:'';
+  if(res.etat==='en cours'){const t=Date.parse(res.quand||'')||+res.ts||0;
+    if(t&&Date.now()-t>30*60000)return '<span class="chip warn">En cours depuis plus de 30 min</span> <span class="tag">vérifier dans Nexxio avant de recliquer</span>';
+    return '<span class="chip info">En cours</span> <span class="tag">le robot change la part ; si cela reste ainsi plus de 30 min : vérifier dans Nexxio avant de recliquer</span>'}
+  if(res.etat==='ok')return `<span class="chip ok">Fait par le robot</span> ${esc(res.message||'')}${q}`;
+  if(partApres(res))return `<span class="chip warn">À vérifier dans Nexxio</span> ${esc(res.message||'')}<span class="b2">Une partie du geste a pu être enregistrée : vérifie dans Nexxio avant tout autre essai (pas de nouveau clic).</span>${q}`;
+  return `<span class="chip bad">Non fait</span> ${esc(res.message||'')}${q}`}
+function partBloc(n,pl,s,ht){const a=(D.actions||{})['part:'+n];if(!s||!s.sst)return '';
+  const noms=Object.keys(s.sst).filter(x=>!/lakchiri|gestion bureau/i.test(x));if(!noms.length)return '';
+  const sst=noms[0],lue=partLue(s.sst[sst]),part=lue?s.sst[sst]:null,P=(D.parts_zero||{})[n],rev=(P&&P.a_reverifier)||[];
+  const tete=`<h4>Changer la part</h4><div>Part du sous-traitant : <b>${esc(sst)}</b> ${lue?eur(part):'<span class="chip warn">part non lue</span>'} sur ${ht!=null?eur(ht):'?'} HT</div>`;
+  const rz=partRaison(n,pl,s,ht);   // « part non lue » : on le dit sur la fiche (sans bouton) au lieu de cacher le bloc
+  if(rz&&rz!=='part non lue'&&!partApres(a)&&!partEnAttente(n)&&!(a&&a.etat==='en cours'))return '';
+  if(partApres(a)||partEnAttente(n)||(a&&a.etat==='en cours'))return `<div class="s planif">${tete}<div id="pt-etat">${partEtat(n)}</div></div>`;
+  if(!lue)return `<div class="s planif">${tete}<span class="b2">Pas de bouton : la part n'a pas pu être lue.</span></div>`;
+  if(!WEB)return `<div class="s planif">${tete}<span class="b2">À faire depuis le tableau en ligne (le fichier local ne connaît pas le compte).</span></div>`;
+  return `<div class="s planif">${tete}
+    <div class="pf"><label>Pourcentage<input type="number" id="pt-pct" min="1" max="100" step="1" value="100" style="width:80px"></label>
+      <button class="btn prim" id="pt-go">${partRefus(a)?'Réessayer':'Changer la part'}</button></div>
+    <div id="pt-jamais" class="b2"></div><span class="b2">${esc(PART_TXT)}</span>
+    <span class="b2">Si un contact reçoit les confirmations de RDV, Nexxio peut lui renvoyer un message (le robot continue sur ton clic).</span>
+    ${rev.length?`<span class="b2">Revérifié par le robot à l'ouverture : ${rev.map(esc).join(' · ')}.</span>`:''}
+    <div id="pt-etat" style="margin-top:8px">${partEtat(n)}</div></div>`}
+function lierPart(n,ht){const go=document.getElementById('pt-go');if(!go)return;const et=document.getElementById('pt-etat'),inp=document.getElementById('pt-pct'),ja=document.getElementById('pt-jamais');
+  const s=(NX[n]||{}).sst||{},sst=Object.keys(s.sst||{}).filter(x=>!/lakchiri|gestion bureau/i.test(x))[0],part=(s.sst||{})[sst];
+  if(!partLue(part))return;
+  const maj=()=>{ja.innerHTML=partPctOk(inp.value)&&!partVus().includes(+inp.value)?`<span class="chip warn">${esc(PART_JAMAIS)}</span>`:''};inp.oninput=maj;maj();
+  go.onclick=async()=>{if(go.disabled)return;go.disabled=true;let envoye=false;      // un seul clic à la fois (double clic : manager, 14/12)
+   try{if(!partPctOk(inp.value)){et.innerHTML='<span class="chip warn">Pourcentage : un nombre entier de 1 à 100.</span>';return}
+    const qui=webQui();if(!qui){et.innerHTML='<span class="chip bad">Demande non envoyée</span> Connecte-toi au tableau en ligne : le robot refuse un clic sans compte.';return}
+    const pct=+inp.value,apres=Math.round(ht*pct)/100;
+    const part_ok=await coEtat().catch(()=>'off');
+    if(part_ok!=='on'){et.innerHTML='<span class="chip bad">Demande non envoyée</span> Le partage des coches n\'est pas actif sur ce PC : le robot ne verrait pas la demande.';return}
+    if(!confirm(`Mettre la part de ${sst} à ${pct} % sur la commande ${n} ?\n\nPart affichée : ${eur(part)} → environ ${eur(apres)} (estimé, recompté par le robot à l'écran).\n${partVus().includes(pct)?'':PART_JAMAIS+'.\n'}Si un contact reçoit la confirmation de RDV, Nexxio peut la renvoyer.\nSans SMS ni mail demandé par le robot.`))return;
+    NOTE.set('part:'+n,JSON.stringify({sst,pct,ht:+ht,part,par:qui}));envoye=true;      // bouton gardé désactivé tant que la demande est en attente
+    et.innerHTML=partEtat(n)}finally{if(!envoye)go.disabled=false}}}
 function fiche(n){const o=NX[n];if(!o)return;__fi=n;recentAjout(n);const pl=o.pl||{},s=o.sst||{},b=o.bc||{},dvx=o.dv||{},x=Object.assign({},dvx,b,s,pl);
   if(!pl.statut&&!s.statut&&b.nx&&b.nx.statut)x.statut=b.nx.statut;   // 08/12 : annulée : le statut Nexxio, pas celui du journal
   const cout=D.couts&&D.couts[n]!=null?D.couts[n]:null, ht=x.ht!=null&&x.ht!==''?+x.ht:null;
@@ -2297,7 +2365,7 @@ function fiche(n){const o=NX[n];if(!o)return;__fi=n;recentAjout(n);const pl=o.pl
     ${c('Commandée le',fr(s.date||b.jour))}${c('RDV',esc(pl.rdv),'fort')}${c('Rapports',pl.rapports!=null?pl.rapports:'')}
     ${c('Restant à facturer',pl.restant!=null?eur(pl.restant):'','fort')}${c('Facturée le',fr(s.facturee))}${c('Pilote',esc(pl.pilote||x.pilote))}
     ${c('Sous-traitant(s)',s.sst&&Object.keys(s.sst).length?Object.entries(s.sst).map(([k,v])=>esc(k)+' · '+eur(v)).join('<br>'):'')}${c('Délai du BC',fr(b.fin))}${c('Contrôle robot',b.risque?pill(b.risque):'')}</div>
-    ${partZeroBloc(n,s,ht)}${affecterBloc(n,pl,s)}${planifBloc(n,pl,s)}${waBloc(n,pl)}${waCreneauBloc(n,pl)}
+    ${partZeroBloc(n,s,ht)}${partBloc(n,pl,s,ht)}${affecterBloc(n,pl,s)}${planifBloc(n,pl,s)}${waBloc(n,pl)}${waCreneauBloc(n,pl)}
     ${rdvLoc(n,pl)}
     ${(o.ag||[]).length&&!agendaRedit(n,o,pl,s)?`<div class="s ag"><h4>Agenda</h4>${o.ag.sort((a,b)=>a.debut<b.debut?-1:1).map(e=>`<div>${fr(e.debut.slice(0,10))} ${esc(e.debut.slice(11,16))} · <b>${esc(e.equipe)}</b>${e.prix?' · '+eur(e.prix):''}<span class="b2">${esc(e.lieu)}${e.note?' · '+esc(e.note):''}</span></div>`).join('')}</div>`:''}
     ${accesBloc(n)}${occBloc(n)}${iaRatBloc(n)}${lignesBloc(n)}${propBloc(n)}
@@ -2308,7 +2376,7 @@ function fiche(n){const o=NX[n];if(!o)return;__fi=n;recentAjout(n);const pl=o.pl
     ${factBloc(n,pl)}
     ${alliadeBloc(n)}
     <div class="s">${b.pdf?pdfA(b.pdf,'Voir le BC (PDF)')+' · ':''}<a href="https://rmsbatiment.app.nexxio.fr/main/item?order_number=${encodeURIComponent(n)}" target="_blank">Ouvrir dans Nexxio</a>${agendaUrl(n,pl,x)?` · <a class="btn" href="${esc(agendaUrl(n,pl,x))}" target="_blank" title="Ouvre Google Agenda avec l'événement rempli comme le bouton de Nexxio : choisir l'agenda du sous-traitant puis Enregistrer">Ajouter à l'agenda</a>`:''}</div>`;
-  lierRdvLoc(n);lierSuiv(n);lierFact(n);lierProp(n);lierAlliade(n);lierPlanif(n);lierAffecter(n);lierWa(n);lierWac(n);lierBlocBC();
+  lierRdvLoc(n);lierSuiv(n);lierFact(n);lierProp(n);lierAlliade(n);lierPlanif(n);lierAffecter(n);lierPart(n,ht);lierWa(n);lierWac(n);lierBlocBC();
   const f=document.getElementById('fiche');f.hidden=false;enColonnes();document.getElementById('ffermer').onclick=()=>f.hidden=true;f.onclick=e=>{if(e.target===f)f.hidden=true}}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('fiche').hidden=true});
 // 13/11 (J) : même événement que le lien « Ajoutez le à votre agenda Google » de Nexxio (vu sur 5264) : « RMS BATIMENT - <n° BC> »,
@@ -2521,7 +2589,8 @@ function affRaison(n,pl,s){const st=(pl&&pl.statut)||(s&&s.statut)||'';
    cliqué ; null = inconnu, traité comme true. « Réessayer » seulement si ecrit vaut exactement false. Champ absent = comme true (décision de l'agent Saisie :
    le texte du message ne sert plus à décider). */
 const affEcrit=a=>!!a&&a.etat==='erreur'&&a.ecrit!==false;
-const affApres=a=>!!a&&!(a.etat==='erreur'&&a.ecrit===false);   // se ferme au doute (manager, 14/12) : tout résultat présent qui n'est pas exactement erreur + ecrit false = à vérifier, sans bouton
+const affRefus=a=>!!a&&(a.etat==='erreur'||a.etat==='refusé')&&a.ecrit===false;   // 14/12 : état « refusé » (refus avant toute écriture) = comme erreur + ecrit false
+const affApres=a=>!!a&&!affRefus(a);   // se ferme au doute (manager, 14/12) : tout résultat présent qui n'est pas exactement erreur + ecrit false = à vérifier, sans bouton
 const affEnAttente=n=>{const d=affDem(n),a=(D.actions||{})['aff:'+n],ts=+(()=>{try{return localStorage.getItem('ts:aff:'+n)}catch(e){return 0}})()||0;return !!d&&!(a&&a.ts>=ts)};
 function affEtat(n){const d=affDem(n),a=(D.actions||{})['aff:'+n],ts=+(()=>{try{return localStorage.getItem('ts:aff:'+n)}catch(e){return 0}})()||0;
   const res=a&&(!d||a.ts>=ts)?a:null;
@@ -2541,17 +2610,17 @@ function affecterBloc(n,pl,s){const a=(D.actions||{})['aff:'+n];
   const opt=x=>`<option value="${esc(x)}">${esc(x)}${T.N[x]?' ('+T.N[x]+')':''}</option>`;
   return `<div class="s planif"><h4>Affecter un sous-traitant</h4>
     <div class="pf"><label>Sous-traitant<select id="af-s"><option value="">Choisir…</option>${T.actifs.map(opt).join('')}${T.inactifs.length?`<optgroup label="sans commande depuis 90 jours">${T.inactifs.map(opt).join('')}</optgroup>`:''}</select></label>
-      <button class="btn prim" id="af-go">${a&&a.etat==='erreur'?'Réessayer':'Affecter'}</button></div>
+      <button class="btn prim" id="af-go">${affRefus(a)?'Réessayer':'Affecter'}</button></div>
     <span class="b2">${esc(AFF_TXT)}</span><div id="af-etat" style="margin-top:8px">${affEtat(n)}</div></div>`}
 function lierAffecter(n){const go=document.getElementById('af-go');if(!go)return;const et=document.getElementById('af-etat');
-  go.onclick=async()=>{const sst=document.getElementById('af-s').value.trim();
+  go.onclick=async()=>{if(go.disabled)return;go.disabled=true;let envoye=false;      // un seul clic à la fois (double clic : manager, 14/12)
+   try{const sst=document.getElementById('af-s').value.trim();
     if(!sst){et.innerHTML='<span class="chip warn">Choisir un sous-traitant dans la liste.</span>';return}
     const part=await coEtat().catch(()=>'off');
     if(part!=='on'){et.innerHTML='<span class="chip bad">Demande non envoyée</span> Le partage des coches n\'est pas actif sur ce PC : le robot ne verrait pas la demande.';return}
     if(!confirm(`Affecter ${sst} à la commande ${n} dans Nexxio ?\n\nSans RDV, sans SMS ni mail. Sa part = tout le prix des lignes.`))return;
-    NOTE.set('aff:'+n,JSON.stringify({sst,par:WEB?webQui():''}));
-    go.disabled=true;      // un seul clic tant que la demande est en attente
-    et.innerHTML=affEtat(n)}}
+    NOTE.set('aff:'+n,JSON.stringify({sst,par:WEB?webQui():''}));envoye=true;      // bouton gardé désactivé tant que la demande est en attente
+    et.innerHTML=affEtat(n)}finally{if(!envoye)go.disabled=false}}}
 /* ---------- bouton « Envoyer le RDV par WhatsApp » (15/11, J : « Tout sur clic », « Oui, ce bouton ») ----------
    Commande planifiée dans Nexxio, RDV à venir, locataire en place avec un portable sur le BC. Le clic écrit « wa:<n> »
    ({q, tel, par}) dans les coches partagées ; le robot envoie le message modèle « rdv_planifie » validé par Meta, avec
@@ -3463,8 +3532,8 @@ function vie(){const el=document.getElementById('vie');if(!el)return;
 // 23/11 (J : « accusé de réception des clics ») : chaque clic d'action (Planifier, Valider Extranet, WhatsApp, message au manager) reste « en attente du robot »
 // tant que le résultat (actions_tableau.json, D.actions) n'est pas plus récent que le clic ; rouge au-delà de 30 min
 function clicsAttente(){const el=document.getElementById('clics');if(!el)return;if(!FB){el.innerHTML='';el.className='vie';return}
-  const now=Date.now(),A=D.actions||{},NOMS={plan:'Planifier',aff:'Affecter',ext:'Valider Extranet',wa:'WhatsApp',dem:'Message au manager',conf:'Confirmation'},L=[];
-  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),m=/^(plan|aff|ext|wa|mgr:bc|mgr:conf):(.+)$/.exec(k);if(!m)continue;
+  const now=Date.now(),A=D.actions||{},NOMS={plan:'Planifier',aff:'Affecter',part:'Changer la part',ext:'Valider Extranet',wa:'WhatsApp',dem:'Message au manager',conf:'Confirmation'},L=[];
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),m=/^(plan|aff|part|ext|wa|mgr:bc|mgr:conf):(.+)$/.exec(k);if(!m)continue;
     const v=localStorage.getItem(k),ts=+localStorage.getItem('ts:'+k)||0;if(!v||v==='0'||!ts||now-ts>3*864e5)continue;
     const t=m[1]==='mgr:bc'?'dem':m[1]==='mgr:conf'?'conf':m[1],a=A[(t==='conf'?'dem':t)+':'+m[2]],at=a?(t==='conf'?+a.conf_ts||0:(+a.ts||(a.quand?new Date(a.quand).getTime():0))):0;
     if(a&&at>=ts)continue;L.push({t,n:m[2],min:Math.round((now-ts)/60000)})}}catch(e){}
