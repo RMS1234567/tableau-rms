@@ -2275,6 +2275,11 @@ function enColonnes(){if(!matchMedia('(min-width:901px)').matches)return;
   const P=repartir(B.map(b=>b.getBoundingClientRect().height),B.map((b,i)=>planif&&!i?'g':wa&&i===1?'d':b.matches('.fact,#factb,.alliade')?'fin':''));
   B.forEach((b,i)=>{if(P[i]===1)d.appendChild(b)});
   c.after(...B.filter((b,i)=>P[i]===2));if(!g.children.length)c.remove()}
+// lot parts-a-zero (14/12, lecture seule) : part de sous-traitant à 0 € alors que la commande a un HT (bug du bouton Planifier, correction en cours)
+const partZero=x=>{const r=x&&x.sst;return !!r&&typeof r==='object'&&Object.keys(r).length>0&&(+x.ht||0)>0&&!/annul|cr[ée]ation/i.test(x.statut||'')&&Object.values(r).some(v=>!(v>0.01))};
+function partZeroBloc(n,s,ht){if(!s||!partZero(Object.assign({},s,{ht:ht!=null?ht:s.ht})))return '';
+  const ag=Object.values((D.couts_eq||{})[n]||{}).reduce((t,v)=>t+(v||0),0);
+  return `<div class="s note"><h4>Part à 0 € dans Nexxio</h4>Part Nexxio : ${Object.entries(s.sst).map(([k,v])=>esc(k)+' '+eur(v||0)).join(' · ')}<br>HT de la commande : ${eur(ht!=null?ht:s.ht)}<br>Prix d'agenda : ${ag?eur(ag):'aucun'}<br><small>Le bouton Planifier pose un ratio 0 (correction en cours) : ce 0 € n'est pas une marge. Rien n'est corrigé d'ici.</small></div>`}
 function fiche(n){const o=NX[n];if(!o)return;__fi=n;recentAjout(n);const pl=o.pl||{},s=o.sst||{},b=o.bc||{},dvx=o.dv||{},x=Object.assign({},dvx,b,s,pl);
   if(!pl.statut&&!s.statut&&b.nx&&b.nx.statut)x.statut=b.nx.statut;   // 08/12 : annulée : le statut Nexxio, pas celui du journal
   const cout=D.couts&&D.couts[n]!=null?D.couts[n]:null, ht=x.ht!=null&&x.ht!==''?+x.ht:null;
@@ -2285,7 +2290,7 @@ function fiche(n){const o=NX[n];if(!o)return;__fi=n;recentAjout(n);const pl=o.pl
     ${c('Commandée le',fr(s.date||b.jour))}${c('RDV',esc(pl.rdv),'fort')}${c('Rapports',pl.rapports!=null?pl.rapports:'')}
     ${c('Restant à facturer',pl.restant!=null?eur(pl.restant):'','fort')}${c('Facturée le',fr(s.facturee))}${c('Pilote',esc(pl.pilote||x.pilote))}
     ${c('Sous-traitant(s)',s.sst&&Object.keys(s.sst).length?Object.entries(s.sst).map(([k,v])=>esc(k)+' · '+eur(v)).join('<br>'):'')}${c('Délai du BC',fr(b.fin))}${c('Contrôle robot',b.risque?pill(b.risque):'')}</div>
-    ${planifBloc(n,pl,s)}${waBloc(n,pl)}${waCreneauBloc(n,pl)}
+    ${partZeroBloc(n,s,ht)}${planifBloc(n,pl,s)}${waBloc(n,pl)}${waCreneauBloc(n,pl)}
     ${rdvLoc(n,pl)}
     ${(o.ag||[]).length&&!agendaRedit(n,o,pl,s)?`<div class="s ag"><h4>Agenda</h4>${o.ag.sort((a,b)=>a.debut<b.debut?-1:1).map(e=>`<div>${fr(e.debut.slice(0,10))} ${esc(e.debut.slice(11,16))} · <b>${esc(e.equipe)}</b>${e.prix?' · '+eur(e.prix):''}<span class="b2">${esc(e.lieu)}${e.note?' · '+esc(e.note):''}</span></div>`).join('')}</div>`:''}
     ${accesBloc(n)}${lignesBloc(n)}${propBloc(n)}
@@ -2798,11 +2803,31 @@ const REMPL=new Map();
 function remplacee(g){if(!REMPL.has(g)){const c=cmdsF(g).map(x=>x[0]),s=facSst(g);
   REMPL.set(g,c.length>=3&&FAC.find(h=>h!==g&&(h.recu||'')>(g.recu||'')&&new Date(h.recu)-new Date(g.recu)<45*864e5&&facSst(h)===s&&c.filter(n=>cmdsF(h).some(([m])=>m===n)).length>=0.7*c.length)||null)}
   return PAY.get(g.fichier)?null:REMPL.get(g)}
+// relecture sûre 2 (14/12) : même n° + même société + dates à moins de 60 jours = la même facture ; date absente ou illisible = la même (prudence)
+// RÈGLE UNIQUE de « même facture » (la même qu'en Python, tableau.series_factures) : même n° + même société connue + moins de 60 jours de la
+// PREMIÈRE de la série + même HT ou mêmes commandes ; sinon deux factures (relecture du manager, 14/12)
+let SERIEF=null;
+const serieF=f=>{if(!SERIEF){SERIEF=new Map();const g={};
+  FAC.forEach(h=>{const s=h.sst||h.nom||'';if(h.numero&&s&&!h.illisible&&!h.fournisseur)(g[s+'\u0001'+h.numero]=g[s+'\u0001'+h.numero]||[]).push(h)});
+  Object.entries(g).forEach(([k,l])=>{l.sort((a,b)=>(a.recu||'')<(b.recu||'')?-1:(a.recu||'')>(b.recu||'')?1:(a.fichier<b.fichier?-1:1));
+    let rang=-1,debut=null,der=null;
+    l.forEach(h=>{let meme=false;const j=new Date(h.date||h.recu);
+      if(der){const cm=(h.commandes||[]).map(x=>String(x[0])).sort().join('|'),cd=(der.commandes||[]).map(x=>String(x[0])).sort().join('|');
+        const he=h.ht!=null&&h.ht===der.ht,bo=isNaN(j)||isNaN(debut)||Math.abs(j-debut)<120*864e5||j.getUTCFullYear()===debut.getUTCFullYear();
+        meme=((isNaN(j)||isNaN(debut)||Math.abs(j-debut)<60*864e5)&&(he||(cm!==''&&cm===cd)))||(bo&&he&&cm!==''&&cm===cd)}
+      if(!meme){rang++;debut=j}der=h;SERIEF.set(h,k+'\u0001'+rang)})})}
+  return SERIEF.get(f)};
+const memeFac=(a,b)=>{const x=serieF(a);return !!x&&x===serieF(b)};
+// relecture sûre 2 (14/12, gardien) : une coche « bon à payer » posée AVANT une relecture qui a changé les montants ne vaut pas pour les nouveaux
+// montants : il faut une coche posée après (clé fichier#date de la relecture)
+const bapOk=f=>!!BAP.get(f.fichier)&&(!f.relue||!!BAP.get(f.fichier+'#'+(f.relue.cle||f.relue.le)));
+// le clic sur la case « bon à payer » pose la coche du fichier ET celle de la relecture en cours (clé fichier#relue.cle)
+const poseBap=(fichier,v)=>{BAP.set(fichier,v);const fx=FAC.find(z=>z.fichier===fichier);if(fx&&fx.relue)BAP.set(fichier+'#'+(fx.relue.cle||fx.relue.le),v)};
 const surete=(via,f)=>f.lu_par_ia?'facture scannée lue par l’IA':via==='adresse'?'adresse seule':/IA/.test(String(via))?'IA seule':'';
 function controleFacture(f){
   const nom=facSst(f), lignes=cmdsF(f).map(([n,via])=>{const x=NX[n]||{},s=(D.sst||[]).find(y=>y.n_nexxio===n)||{};
     const prix=nom?prixEq(n,nom):(D.couts||{})[n], mf=(f.montants||{})[n];const rap=(RAP_N[n]||[]).filter(r=>!nom||eqDe(r.par)===nom).map(r=>r.date).sort()[0]||'';
-    const autres=FAC.filter(g=>g!==f&&!(g.numero&&g.numero===f.numero)&&cmdsF(g).some(([m])=>m===n)&&facSst(g)===nom&&!remplacee(g));
+    const autres=FAC.filter(g=>g!==f&&!(g.numero&&g.numero===f.numero&&memeFac(f,g))&&cmdsF(g).some(([m])=>m===n)&&facSst(g)===nom&&!remplacee(g));
     // 30/11 : acompte puis solde (4938 de Rabah : 270 puis 150 pour 420 prévus) : si les factures ensemble font le prix prévu, ni écart ni doublon
     const solde=prix!=null&&mf!=null&&autres.length>0&&autres.every(g=>(g.montants||{})[n]!=null)&&Math.abs(mf+autres.reduce((t,g)=>t+g.montants[n],0)-prix)<1;
     // 14/12 (audit) : deux factures reçues à la même minute (4513 : 2026-072 et 2026-073, 220 € chacune) : l'ordre du nom de fichier
@@ -2825,12 +2850,19 @@ function controleFacture(f){
   const eg=(f.groupes||[]).reduce((t,g)=>{const ls=lignes.filter(l=>g[0].includes(l.n));return ls.length===g[0].length&&!ls.some(l=>l.grpOk||l.prix==null)?t+g[1]-ls.reduce((a,l)=>a+l.prix,0):t},0);
   const ecart=avecM.length?Math.round((avecM.filter(l=>l.prix!=null&&!l.solde).reduce((t,l)=>t+l.mf-l.prix,0)+eg)*100)/100:(f.ht!=null&&lignes.length?Math.round((f.ht-ag)*100)/100:null);
   const horsL=avecM.length&&f.ht!=null?Math.round((f.ht-avecM.reduce((t,l)=>t+l.mf,0)-(f.groupes||[]).reduce((t,g)=>t+g[1],0))*100)/100:0;
-  const pb=[];if(f.erreur||f.illisible)pb.push('PDF illisible');
+  const pb=[];if(f.erreur||f.illisible)pb.push('PDF illisible'+(f.ia_essai&&!f.texte?' (l’IA n’a rien lu non plus : à saisir à la main)':''));
   // même n° et même montant : la même facture envoyée 2 fois (2 mails), pas une double facturation
-  const dbf=f.numero&&FAC.find(g=>g!==f&&g.numero===f.numero&&facSst(g)===nom&&((g.recu||'')<(f.recu||'')||(g.recu===f.recu&&g.fichier<f.fichier)));
+  const dbf=f.numero&&FAC.find(g=>g!==f&&g.numero===f.numero&&memeFac(f,g)&&facSst(g)===nom&&((g.recu||'')<(f.recu||'')||(g.recu===f.recu&&g.fichier<f.fichier)));
   // 16/11 (contrôle des données) : facture rééditée (Khalifa 00020, 3 210 € puis 3 070 €) : l'ancienne version ne compte plus
-  const rempl=f.numero&&FAC.find(g=>g!==f&&g.numero===f.numero&&facSst(g)===nom&&g.ht!==f.ht&&(g.recu||'')>(f.recu||''));
+  const rempl=f.numero&&FAC.find(g=>g!==f&&g.numero===f.numero&&memeFac(f,g)&&facSst(g)===nom&&g.ht!==f.ht&&(g.recu||'')>(f.recu||''));
   if(rempl)pb.push('remplacée par la version du '+fr((rempl.recu||'').slice(0,10)));
+  // relecture du manager (14/12, B1) : même n° chez la même société CONNUE mais pas dans la même série (autre montant, autres commandes, trop loin
+  // dans le temps) : « doublon possible » sur les deux, jamais « conforme » ni reprise par « Valider les conformes » ; les deux coûts restent comptés
+  const dpos=f.numero&&nom&&!f.illisible&&FAC.find(g=>g!==f&&g.numero===f.numero&&!g.illisible&&!g.fournisseur&&facSst(g)===nom&&!memeFac(f,g));
+  // 3e relecture (14/12, A) : même n° qu'une facture ILLISIBLE de la même société (elle a gardé son n°) : jamais conforme
+  const dill=f.numero&&nom&&!f.illisible&&!f.erreur&&FAC.find(g=>g!==f&&g.numero===f.numero&&(g.illisible||g.erreur)&&!g.fournisseur&&facSst(g)===nom);
+  if(dill)pb.push('même n° qu\'une facture illisible du '+fr((dill.date||dill.recu||'').slice(0,10))+' : à vérifier');
+  if(dpos)pb.push('même n° que la facture du '+fr((dpos.date||dpos.recu||'').slice(0,10))+' : doublon possible');
   const rempl2=!rempl&&remplacee(f);if(rempl2)pb.push('remplacée par la facture '+(rempl2.numero?'n° '+rempl2.numero+' ':'')+'reçue le '+fr((rempl2.recu||'').slice(0,10)));
   // 14/12 (audit, J : durcir seulement) : jamais « conforme » ni validée d'un clic : expéditeur hors de la table des sociétés (le
   // sous-traitant est alors deviné d'après les rapports), avoir, TVA douteuse
@@ -2838,6 +2870,9 @@ function controleFacture(f){
   if(f.avoir||(f.ht!=null&&f.ht<0))pb.push('avoir : à déduire, jamais à payer');
   if(f.ht>0&&f.ttc!=null&&!(f.ttc/f.ht>=0.999&&f.ttc/f.ht<=1.2501))pb.push('TTC '+eur(f.ttc)+' pour '+eur(f.ht)+' HT : TVA douteuse');
   else if(f.ht>0&&f.ttc!=null&&f.tva>0.5&&Math.abs(f.ht-f.ttc)<0.02)pb.push('TVA lue ('+eur(f.tva)+') mais HT égal au TTC : TVA douteuse');
+  // relecture sûre 2 (14/12) : montants ou commandes changés à la relecture : à vérifier jusqu'à ce que J ait coché « bon à payer » (ou payé)
+  if(f.relue&&f.relue.reprise&&!bapOk(f)&&!PAY.get(f.fichier))pb.push('fichier repris de zéro le '+fr(f.relue.le)+' : coche d\'avant périmée, à revoir');
+  else if(f.relue&&!bapOk(f)&&!PAY.get(f.fichier))pb.push('relue le '+fr(f.relue.le)+', montants changés'+(f.relue.ht_avant!=null?' (HT avant : '+eur(f.relue.ht_avant)+')':'')+' : à vérifier');
   if(dbf)pb.push(dbf.ht===f.ht?'même facture reçue 2 fois (le '+fr((dbf.recu||'').slice(0,10))+')':'facture n° '+f.numero+' déjà reçue avec un autre montant');
   if((f.deux_montants||[]).length)pb.push('montant à confirmer (deux montants sur une ligne)');   // gardien (02/12) : jamais conforme tant que la question est ouverte
   const lgE=lignes.filter(l=>l.rq.some(r=>/^facturé/.test(r))).length;if(lgE)pb.push(lgE+' ligne(s) à un autre prix');if(f.ht==null&&!f.erreur)pb.push('montant non trouvé');if(!lignes.length&&!f.erreur)pb.push(f.sans_pdf?'facture en lien : détail à ouvrir dans le mail':'aucune commande reconnue');if(horsL>=1)pb.push(eur(horsL)+' sur des lignes non reconnues');
@@ -2946,7 +2981,7 @@ function rapprochementVue(L,eq,P){
 // ni payées ni validées en bon à payer.
 function brouillonCorrection(nom,L,tout){
   const de=f=>`facture${f.numero?' n° '+f.numero:''}${f.date?' du '+fr(f.date):' reçue le '+fr((f.recu||'').slice(0,10))}`;
-  const blocs=L.filter(x=>!x.f.fournisseur&&(x.classe!=='conforme'||(x.f.causes||[]).some(c=>c.q))&&(tout||(x.f.recu||'').slice(0,10)>=jr(60)&&!BAP.get(x.f.fichier)&&!PAY.get(x.f.fichier))
+  const blocs=L.filter(x=>!x.f.fournisseur&&(x.classe!=='conforme'||(x.f.causes||[]).some(c=>c.q))&&(tout||(x.f.recu||'').slice(0,10)>=jr(60)&&!bapOk(x.f)&&!PAY.get(x.f.fichier))
       &&!x.pb.some(p=>/même facture reçue 2 fois|^remplacée par/.test(p))).sort((a,b)=>(a.f.recu||'')<(b.f.recu||'')?-1:1).map(x=>{
     const pts=[];
     x.lignes.forEach(l=>{
@@ -2987,7 +3022,7 @@ function bapVue(L,eq,P){
   // 19/11 (J : « prépare une liste bon à payer que je valide d'un clic ») : trois paquets par sous-traitant : bon à payer
   // validé par J (coche partagée « bap: »), conformes pas encore validés (un clic les valide), à vérifier (écart, rapport manquant...).
   // Rien n'est payé ni envoyé d'ici : « Payé » reste une coche de J après son virement.
-  const som=l=>l.reduce((t,x)=>t+(x.f.avoir?-Math.abs(x.f.ht||0):(x.f.ht||0)),0), vl=l=>l.filter(x=>BAP.get(x.f.fichier)), ok=l=>l.filter(x=>!BAP.get(x.f.fichier)&&x.classe==='conforme'), ko=l=>l.filter(x=>!BAP.get(x.f.fichier)&&x.classe!=='conforme');
+  const som=l=>l.reduce((t,x)=>t+(x.f.avoir?-Math.abs(x.f.ht||0):(x.f.ht||0)),0), vl=l=>l.filter(x=>bapOk(x.f)), ok=l=>l.filter(x=>!bapOk(x.f)&&x.classe==='conforme'), ko=l=>l.filter(x=>!bapOk(x.f)&&x.classe!=='conforme');
   const S=Object.entries(g).sort((a,b)=>som(vl(b[1]))-som(vl(a[1]))||som(ok(b[1]))-som(ok(a[1]))||som(b[1])-som(a[1]));
   document.getElementById('nbap').textContent=nonP.length?`${e0(som(vl(nonP)))} HT validés · ${ok(nonP).length} conforme(s) à valider · ${ko(nonP).length} à vérifier`:'';
   const txt=(nom,l)=>`RMS BATIMENT - Bon à payer - ${nom} - ${fr(today)}\n\n`+l.map(x=>`Facture n° ${x.f.numero||x.f.fichier}${x.f.date?' du '+fr(x.f.date):''} : ${x.f.ht!=null?eur(x.f.ht):'?'} HT${x.f.ttc!=null&&x.f.ttc!==x.f.ht?' ('+eur(x.f.ttc)+' TTC)':''}`).join('\n')+`\n\nTotal à payer : ${eur(som(l))} HT`+(l.some(x=>x.f.ht==null)?` (sans ${l.filter(x=>x.f.ht==null).length} facture(s) au montant inconnu : le virement est à compléter)`:'')+(l.some(x=>x.f.avoir||x.f.ht<0)?' (avoir(s) déduit(s))':'');
@@ -3006,7 +3041,7 @@ function bapVue(L,eq,P){
       ${bapPlie(nom,l.length,`<div class="wrap"><table><thead><tr><th>Reçue</th><th>Facture</th><th class="num">Montant HT</th><th>Contrôle</th><th>Bon à payer</th><th>Payé</th></tr></thead><tbody class="bapt">
       ${[...v,...o,...k].map(x=>`<tr data-f="${esc(x.f.fichier)}" style="cursor:pointer"><td class="nw">${fr((x.f.recu||'').slice(0,10))}</td><td>${esc(x.f.numero||x.f.fichier)}${x.f.date?`<span class="b2">du ${fr(x.f.date)}</span>`:''}</td>
         <td class="num"><b>${x.f.ht!=null?eur(x.f.ht):'?'}</b></td><td>${chipClasse(x.classe)} ${x.pb.map(p=>`<span class="chip warn">${esc(p)}</span>`).join(' ')}</td>
-        <td><input type="checkbox" data-bap="${esc(x.f.fichier)}" ${BAP.get(x.f.fichier)?'checked':''} title="Bon à payer : ta validation pour cette facture (même avec un écart)"></td>
+        <td><input type="checkbox" data-bap="${esc(x.f.fichier)}" ${bapOk(x.f)?'checked':''} title="Bon à payer : ta validation pour cette facture (même avec un écart)"></td>
         <td><input type="checkbox" data-pay="${esc(x.f.fichier)}" title="Payé (virement fait)"></td></tr>`).join('')}</tbody></table></div>`)}</div>`}).join('')
     :`<p class="vide" style="padding:14px">${L.length?'Rien à payer pour ces critères : toutes les factures sont marquées payées.':'Aucune facture de sous-traitant lue pour l\'instant.'}</p>`);
   const BT={};S.forEach(([nom,l])=>BT[nom]=txt(nom,vl(l)));
@@ -3014,7 +3049,7 @@ function bapVue(L,eq,P){
   document.querySelectorAll('#bap-corps [data-brc]').forEach(b=>b.onclick=e=>{e.stopPropagation();copier(b.parentNode.querySelector('textarea').value,b)});
   document.querySelectorAll('#bap-corps [data-bapc]').forEach(b=>b.onclick=e=>{e.stopPropagation();copier(BT[b.dataset.bapc],b)});
   document.querySelectorAll('#bap-corps [data-bapv]').forEach(b=>b.onclick=e=>{e.stopPropagation();(g[b.dataset.bapv]||[]).filter(x=>x.classe==='conforme').forEach(x=>BAP.set(x.f.fichier,true));setTimeout(facturesVue,200)});
-  document.querySelectorAll('#bap-corps input[data-bap]').forEach(c=>{c.onclick=e=>e.stopPropagation();c.onchange=()=>{BAP.set(c.dataset.bap,c.checked);setTimeout(facturesVue,200)}});
+  document.querySelectorAll('#bap-corps input[data-bap]').forEach(c=>{c.onclick=e=>e.stopPropagation();c.onchange=()=>{poseBap(c.dataset.bap,c.checked);setTimeout(facturesVue,200)}});
   document.querySelectorAll('#bap-corps input[data-pay]').forEach(c=>{c.onclick=e=>e.stopPropagation();c.onchange=()=>{PAY.set(c.dataset.pay,c.checked);setTimeout(facturesVue,200)}});
   document.querySelectorAll('#bap-corps tr[data-f]').forEach(tr=>tr.onclick=()=>{FSEL=tr.dataset.f;facturesVue()});
 }
@@ -3136,7 +3171,7 @@ function sstVue(){
   document.getElementById('stiles').innerHTML=[
     tuile(actifs.length,'Sous-traitants actifs','sur la période','var(--accent)'),
     tuile(C.length-(sans?sans.c.length:0)-(att?att.c.length:0),'Commandes affectées',C.length+' commandes sur la période'+(att?' · '+att.c.length+' pas encore planifiées':''),'var(--accent)'),
-    tuile(e0(caTot),'CA affecté HT',actifs[0]?'1er : '+esc(actifs.sort((a,b)=>b.ca-a.ca)[0].nom):'—','var(--vert)'),
+    tuile(e0(caTot),'CA affecté HT',(actifs[0]?'1er : '+esc(actifs.sort((a,b)=>b.ca-a.ca)[0].nom):'—')+(C.filter(partZero).length?' · dont '+C.filter(partZero).length+' commandes à part 0 € (bug du bouton Planifier, correction en cours)':''),'var(--vert)'),
     tuile(sans?sans.c.length:0,'Sans affectation',sans?'Planifiées ou plus, sans sous-traitant · cliquer':'Tout ce qui est planifié est affecté','var(--orange)',sans?SANS:'')].join('');
   const nb=r=>r.length;
   {const avec=C.filter(x=>x.cout!=null), ca=avec.reduce((s,x)=>s+(x.ht||0),0), co=avec.reduce((s,x)=>s+x.cout,0), sansPrix=C.filter(x=>x.cout==null&&clos(x)).length;
