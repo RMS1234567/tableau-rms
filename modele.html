@@ -88,6 +88,7 @@ th.triable{cursor:pointer;user-select:none}th.triable:hover{color:var(--ink)}.wr
 .rdvloc input[type=datetime-local]{font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
 tr.grp td{background:var(--soft);color:var(--ink);font-size:12.5px;padding:7px 12px}
 .alerte-co:empty{display:none}.alerte-co{margin:0 0 14px;padding:10px 14px;border-radius:12px;font-size:13.5px;line-height:1.45;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.alerte-co.off,.alerte-co.pause{background:var(--orange-bg);color:var(--orange);border:1px solid color-mix(in srgb,var(--orange) 30%,transparent)}.alerte-co.on{background:var(--vert-bg);color:var(--vert);padding:6px 12px;font-size:12.5px}.alerte-co .btn{margin-left:auto}.alerte-cx:empty{display:none}.alerte-cx{margin:0 0 18px;padding:12px 16px;border-radius:12px;background:var(--rouge-bg);color:var(--rouge);border:1px solid color-mix(in srgb,var(--rouge) 30%,transparent);font-size:13.5px;line-height:1.5}.alerte-cx b{font-weight:700}
+#arret-zone:empty{display:none}#arret-zone{margin:0 0 14px}.arret-bandeau{padding:13px 16px;border-radius:12px;background:var(--rouge);color:#fff;font-weight:650;line-height:1.45;margin:0 0 8px}.arret-ligne{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}.arret-ligne .btn.arret{border-color:var(--rouge);color:var(--rouge)}
 #alerte{display:none;margin:0 0 18px;padding:13px 16px;border-radius:12px;background:var(--rouge-bg);color:var(--rouge);border:1px solid color-mix(in srgb,var(--rouge) 30%,transparent);font-weight:600}
 main{min-width:0}
 /* carte principale */
@@ -935,12 +936,12 @@ body.imprime-releve #p-sst #releve th{color:inherit;border-bottom:1px solid var(
 </aside>
 <div class="contenu">
 <div class="entete"><div><h1 id="bonjour">Bonjour</h1><p id="resume"></p></div><div class="gsearch"><input type="search" id="gq" placeholder="Rechercher partout : n° Nexxio, BC, adresse, locataire, équipe…" autocomplete="off"><div id="gres" hidden></div></div><button class="theme" id="aide-b" title="Où est quoi ? Où trouver chaque information"><span>?</span></button><button class="theme" id="theme" title="Clair, sombre ou automatique"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span></span></button><button class="theme" id="verre" title="Style verre dépoli : cartes translucides sur fond en halos de couleur"><span>Verre</span></button><button class="theme" id="dens" title="Densité des listes : confortable ou compacte"><span>Confort</span></button></div>
-<div id="vie" class="vie"></div><div id="clics" class="vie"></div><div id="alerte"></div><div id="alerte-cx" class="alerte-cx"></div><div id="alerte-co" class="alerte-co"></div><div id="ptitre"></div>
+<div id="arret-zone"></div><div id="vie" class="vie"></div><div id="clics" class="vie"></div><div id="alerte"></div><div id="alerte-cx" class="alerte-cx"></div><div id="alerte-co" class="alerte-co"></div><div id="ptitre"></div>
 <div id="fiche" hidden><div class="in" id="fichein"></div></div><button class="btn" id="haut" hidden title="Haut de page">↑</button>
 <main>
 <!-- EXPLOITATION -->
 <div id="p-exploitation">
-  <div id="acc"></div>
+  <div id="acc"></div><div id="dorment"></div><div id="vieilles"></div>
   <div id="rangee" style="display:none">
     <div class="surv" id="surv"></div>
     <div class="trois" id="trois"></div>
@@ -1206,11 +1207,11 @@ const flag=p=>({get:k=>{try{return localStorage.getItem(p+k)==='1'}catch(e){retu
 const OK=flag('ok:'), FACT=flag('fact:'), DEV=flag('dev:'), CLES=flag('cles:'), ENV=flag('env:');
 const RELB=(D.relances||[]).map(r=>Object.assign({id:'relb:'+(r.jour||'')+'|'+(r.n_bc||'')+'|'+(r.heure||'')},r));   // 17/11 : relances des bailleurs, case « traité » = ENV
 const PROP=flag('prop:'), PROPS=D.propositions||{};   // 17/11 : « Appliquer » une correction proposée par le robot : coche partagée prop:<n°>, l'heure du clic doit dépasser cree_ms
-const PAY=flag('pay:'), BAP=flag('bap:');   // 19/11 (J, bon à payer validé d'un clic) : clé = nom du fichier de la facture, rien ne part et rien n'est payé d'ici
+const PAY=flag('pay:'), BAP=flag('bap:'), VIEUX=flag('vieille:');   // 19/11 (J, bon à payer validé d'un clic) : clé = nom du fichier de la facture, rien ne part et rien n'est payé d'ici
    // 13/11 (J) : facture de sous-traitant payée (bon à payer), clé = nom du fichier de la facture   // env: rapport envoyé au bailleur (12/11)
 // 12/11 (J) : aussi les commentaires (« com: ») et les tentatives d'appel au locataire (« app: »), partagés de la même façon
 // « imp: » (cases d'impression retirées le 02/12) reste partagé : les coches déjà écrites ne sont pas effacées
-const CO_P=['imp:','ok:','fact:','dev:','cles:','env:','com:','app:','pay:','bap:','plan:','ext:','wa:','wam:','wac:','mgr:','mnom:','prop:','suiv:','vue:','diag:','clicpb:','serie:','tel:','ali:'], CO_TXT=['ali:','com:','app:','serie:','plan:','ext:','wa:','wam:','wac:','mgr:','mnom:','suiv:','vue:','diag:','clicpb:','tel:'];   // mgr: question au manager (16/11)   // wam: WhatsApp ouvert à la main (15/11 soir)   // wa: WhatsApp RDV (15/11)   // plan: demande de planification (13/11)
+const CO_P=['imp:','ok:','fact:','dev:','cles:','env:','com:','app:','pay:','bap:','plan:','ext:','wa:','wam:','wac:','mgr:','mnom:','prop:','suiv:','vue:','diag:','clicpb:','serie:','tel:','dvbc:','ali:','vieille:'], CO_TXT=['dvbc:','ali:','com:','app:','serie:','plan:','ext:','wa:','wam:','wac:','mgr:','mnom:','suiv:','vue:','diag:','clicpb:','tel:'];   // mgr: question au manager (16/11)   // wam: WhatsApp ouvert à la main (15/11 soir)   // wa: WhatsApp RDV (15/11)   // plan: demande de planification (13/11)
 const NOTE={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},
   set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k);localStorage.setItem('ts:'+k,Date.now())}catch(e){}coSave(k)}};
 // 02/12 (J : « lorsqu'on clique sur ouvrir dans WhatsApp ça nous amène au bon numéro du sous-traitant et on a juste à leur
@@ -1365,13 +1366,48 @@ document.getElementById('maj').textContent=`Mis à jour le ${D.genere}${D.pc?' �
   else{el.className='etat-robot';t.textContent='Robot en pause (hors horaires)'}
   setTimeout(veille,60000);
 })();
+// J le 09/12 (arrêt d'urgence, spécification de l'agent Saisie) : bandeau rouge tant que le fichier d'arrêt existe, bouton « Arrêt d'urgence »
+// (confirmation simple) ou « Lever l'arrêt » (J tape LEVER). Le clic part par NOTE comme les autres (arret:poser / arret:lever), le robot
+// le sert en 1 à 2 min et écrit le résultat dans actions_tableau.json. Le robot refuse de lever pour tout autre compte que celui de J.
+// 14/12 (J, case « Empreinte du compte ») : la page ne porte plus l'adresse du compte de J (le contrôle de publication la refusait : page en ligne
+// figée au 09/12), seulement l'empreinte SHA-256 de l'adresse en minuscules, comparée à celle du compte connecté. Affichage seulement : la levée
+// de l'arrêt est vérifiée par le robot (arret.COMPTE_J). Un test refait l'empreinte depuis arret.COMPTE_J.
+const COMPTE_J_SHA='bf1f76aac7880feb8e659264c2598b05374bf848f495d137af4b2cd860f9eec3';
+let ESTJ_QUI='',ESTJ=false;
+const sha256=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+async function majEstJ(){const q=(webQui()||'').trim().toLowerCase();if(q===ESTJ_QUI)return;ESTJ_QUI=q;
+  let j=false;try{j=!!q&&(await sha256(q))===COMPTE_J_SHA}catch(e){j=false}   // page non sécurisée (pas de crypto.subtle) : bouton caché, la levée reste possible par le fichier
+  if(j!==ESTJ){ESTJ=j;arretVue()}}
+function arretVue(){
+  const z=document.getElementById('arret-zone');if(!z)return;majEstJ();
+  const u=D.arret_urgence||{pose:false},h=u.depuis||'',estJ=ESTJ;
+  const dit=k=>{const a=(D.actions||{})[k]||{},t=+(()=>{try{return localStorage.getItem('ts:'+k)}catch(e){return 0}})()||0;
+    if(t&&Date.now()-t<10*60000&&!(a.ts&&+a.ts>=t))return '<span class="tag">demande envoyée, le robot la traite en 1 à 2 min</span>';
+    return a.message?`<span class="chip ${/^ok/i.test(a.etat||'')?'ok':'bad'}">${esc(a.etat||'')}</span> <span class="tag">${esc(a.message)}</span>`:''};
+  z.innerHTML=(u.pose?`<div class="arret-bandeau" role="alert">Arrêt d'urgence posé le ${h.slice(8,10)}/${h.slice(5,7)} à ${h.slice(11,16)} (par ${esc(u.par||'?')}) : le robot ne fait plus aucun geste (Nexxio, Extranets, agendas). Il continue de lire les mails, Nexxio et les Extranets. Les demandes et les clics du tableau attendent la levée. Seul J peut le lever.</div>`:'')
+   +'<div class="arret-ligne">'+(u.pose
+     ?(estJ?'<button class="btn arret" id="arret-lever">Lever l\'arrêt</button>':'<span class="tag">Seul J peut lever l\'arrêt (page en ligne, son compte), ou en effaçant le fichier d\'arrêt d\'urgence du dossier ROBOT BC.</span>')+dit('arret:lever')
+     :'<button class="btn arret" id="arret-poser">Arrêt d\'urgence</button>'+dit('arret:poser'))+'</div>'}
+document.addEventListener('click',e=>{
+  const p=e.target.closest('#arret-poser'),l=e.target.closest('#arret-lever');if(!p&&!l)return;
+  if(p){if(!confirm('Arrêt d\'urgence : le robot ne fera plus aucun geste dans Nexxio, les Extranets et les agendas (il continue de lire). Seul J pourra le lever. Poser l\'arrêt ?'))return;
+    try{localStorage.setItem('ts:arret:poser',Date.now())}catch(x){}NOTE.set('arret:poser',JSON.stringify({q:Date.now(),par:WEB?webQui():''}))}
+  else{if((prompt('Lever l\'arrêt d\'urgence : le robot reprend tous ses gestes. Tape LEVER pour confirmer.')||'').trim()!=='LEVER')return;
+    try{localStorage.setItem('ts:arret:lever',Date.now())}catch(x){}NOTE.set('arret:lever',JSON.stringify({q:Date.now(),par:WEB?webQui():''}))}
+  arretVue();toast('Demande envoyée : le robot la traite en 1 à 2 min')});
+arretVue();setInterval(arretVue,60000);
 // 12/11 (J) : une connexion qui tombe (Extranet refusé de 9 h 25 à 16 h) ne se voyait que dans le log du robot
 (function(){
   const QUOI={'Extranet Alliade':'relancer CONNEXION EXTRANET.bat sur le PC du robot','Boîtes mail':'vérifier Outlook sur le PC du robot, ou relancer CONNEXION GRAPH.bat',
     'Contrôle IA':'clé API à vérifier (uv run agent_bc_sdk.py --cle) ; en attendant, aucune commande n\'est prise en compte seule'};
   const a=Object.entries(D.connexions||{}).map(([n,x])=>`<b>${esc(n)}</b> en panne depuis le ${esc(fr((x.depuis||'').slice(0,10)))} à ${esc((x.depuis||'').slice(11,16))} <span title="${esc(x.erreur||'')}">(${esc(x.raison||clairErr(x.erreur||''))})</span>${x.raison?'':' : '+esc(QUOI[n]||'à vérifier')}.`);
   const s=D.suivi_genere?new Date(D.suivi_genere):null, now=new Date(), h=now.getHours(), j=now.getDay();
-  if(s&&now-s>60*60000)a.push(`<b>Nexxio</b> pas relu depuis le ${s.toLocaleDateString('fr-FR')} à ${s.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})} : connexion ou mot de passe Nexxio à vérifier sur le PC du robot.`);
+  // 11/12 : « vivant » n'est pas « qui travaille » ; en haut de l'accueil
+  const av=(D.etat_robot||[]).find(x=>/^Le robot travaille/.test(x.titre)&&x.etat==='bad');
+  if(av)a.push(`<b>Robot bloqué</b> : ${esc(av.detail)}.${(av.exemples||[]).length?' <span class="sub">'+esc(av.exemples[0])+'</span>':''}`);
+  const vieux=Math.round((now-new Date(genereLe()||now))/60000);
+  if(vieux>45)a.push(`<b>Tableau de bord</b> pas régénéré depuis ${vieux<90?vieux+' min':Math.round(vieux/60)+' h'} : ce qui est affiché date de ce moment.`);
+  if(s&&now-s>60*60000&&!(av&&/suivi Nexxio/.test(av.detail)))a.push(`<b>Nexxio</b> pas relu depuis le ${s.toLocaleDateString('fr-FR')} à ${s.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})} : connexion ou mot de passe Nexxio à vérifier sur le PC du robot.`);
   // 16/11 (J, idée retenue) : la page en ligne restée 35 h sans rien recevoir ne se voyait que dans « État du robot »
   const fb=(D.etat_robot||[]).find(x=>/^Page en ligne/.test(x.titre)&&x.etat==='bad');
   if(fb)a.push(`<b>Page en ligne</b> plus alimentée (${esc(fb.detail)}) : sur téléphone, le tableau n'est plus à jour.`);
@@ -1964,7 +2000,7 @@ document.getElementById('qd').oninput=devisVue;document.getElementById('voirdem'
 setTimeout(function(){[['sante','sante-l','nsante'],['etat_robot','etat-l','netat']].forEach(function([cle,idl,idn]){const S=(D[cle]||[]).slice(),el=document.getElementById(idl);if(!el)return;   // après l'index NX
   // les lignes sont figées à l'heure du tableau : si le robot s'arrête, c'est cette première ligne, calculée à l'ouverture, qui le dit
   if(cle==='etat_robot'){const min=Math.round((Date.now()-new Date(genereLe()||0))/60000);
-    S.unshift({titre:'Tableau de bord à jour',etat:min>60?'bad':min>30?'warn':'ok',detail:(min<90?'il y a '+min+' min':'il y a '+Math.round(min/60)+' h')+(min>30?' : le robot ne tourne plus ou son PC est éteint ; les lignes ci-dessous datent de ce moment':' : le robot tourne'),exemples:[]})}
+    S.unshift({titre:'Tableau de bord à jour',etat:min>45?'bad':min>30?'warn':'ok',detail:(min<90?'il y a '+min+' min':'il y a '+Math.round(min/60)+' h')+(min>30?' : le robot ne tourne plus ou son PC est éteint ; les lignes ci-dessous datent de ce moment':' : le robot tourne'),exemples:[]})}
   const ic={ok:'✓',warn:'!',bad:'✕'},cl={ok:'ok',warn:'warn',bad:'bad'};
   const nb=S.filter(x=>x.etat!=='ok').length;document.getElementById(idn).textContent=nb?nb+' point(s) à voir':'tout est bon';
   el.innerHTML=S.map(x=>`<div class="it" style="padding:8px 16px;border-top:1px solid var(--line)"><div class="t"><span class="chip ${cl[x.etat]}">${ic[x.etat]}</span> <b>${esc(x.titre)}</b> <span class="tag">${esc(x.detail)}</span></div>${x.exemples&&x.exemples.length&&x.etat!=='ok'?`<div class="sub" style="margin-top:4px">${x.exemples.map(t=>{const m=/^(\d+)( : facture .*)$/.exec(t),n=m?m[1]:t;return NX[n]?`<b class="lien-fiche" data-fiche="${esc(n)}" style="cursor:pointer;text-decoration:underline">${esc(n)}</b>${m?esc(m[2]):''}`:esc(t)}).join(x.exemples.some(t=>t.includes(' : facture '))?'<br>':' · ')}</div>`:''}</div>`).join('')||'<p class="vide" style="padding:14px">Pas encore de contrôle.</p>';
@@ -2163,15 +2199,27 @@ function lierDiag(){const el=document.getElementById('diag');if(!el)return;const
     if(!FB){toast('Page locale : cette décision ne serait PAS transmise au robot. Ouvre le tableau en ligne.');return}
     NOTE.set('diag:'+nbc,JSON.stringify({i,label:x.label,par:WEB?webQui():''}));toast('Décision envoyée : '+x.label);
     const f=document.getElementById('diag');if(f)f.outerHTML=diagBloc(nbc);lierDiag()})}
+// J le 11/12 (« Il me le propose en un clic ») : BC rouge qui ressemble à un seul devis du suivi (même client, même total au
+// centime) ; un clic = ce BC par ce devis (coche dvbc:<n° BC> {num,par}), joué une fois par le robot avec toutes ses gardes
+function devisBloc(nbc){const p=(D.devis_proposes||{})[nbc];if(!p||!(p.num||p.clic_ts))return '';let v=null;try{v=JSON.parse(NOTE.get('dvbc:'+nbc)||'null')}catch(e){}
+  const env=v&&String(v.num)===String(p.num)&&!p.clic_ts;
+  return `<div class="s" id="dvbc" data-bc="${esc(nbc)}"><h4>Ce BC ressemble à un devis</h4><div>Devis <b>${esc(p.n_devis||'')}</b> (intervention ${esc(p.num||'')}) : même client, même total ${esc(String(p.ht??''))} € HT.</div>
+    ${p.clic_ts?`<div style="margin-top:6px"><span class="chip ok">Demandé</span> ${esc(p.resultat||'')}</div>`:env?'<div style="margin-top:6px"><span class="chip info">Envoyée</span> le robot passe par ce devis au prochain passage (quelques minutes)</div>'
+      :`<div style="margin-top:6px"><button class="btn prim" id="dvbc-go">Passer par ce devis</button> <span class="tag">le robot accepte ce devis pour ce BC, joint le PDF, contrôle IA ; pris en compte seulement si conforme</span>${FB?'':'<div class="tag" style="color:var(--rouge)">Page locale : le clic ne serait pas transmis au robot. Ouvre le tableau en ligne.</div>'}</div>`}</div>`}
+function lierDevisBC(){const b=document.getElementById('dvbc-go');if(!b)return;const nbc=document.getElementById('dvbc').dataset.bc,p=(D.devis_proposes||{})[nbc]||{};
+  b.onclick=()=>{if(!FB){toast('Page locale : ce clic ne serait PAS transmis au robot. Ouvre le tableau en ligne.');return}
+    if(!confirm('Passer ce BC par le devis '+(p.n_devis||'')+' ? Le robot l’accepte dans Nexxio pour ce BC (pris en compte seulement si le contrôle IA est conforme).'))return;
+    NOTE.set('dvbc:'+nbc,JSON.stringify({num:p.num,par:WEB?webQui():''}));toast('Envoyé : passer par le devis '+(p.n_devis||''));
+    const f=document.getElementById('dvbc');if(f)f.outerHTML=devisBloc(nbc)}}
 function blocBC(nbc){const r=((D.manager||{}).blocages||{})[nbc];let v=null;try{v=JSON.parse(NOTE.get('mgr:bc:'+nbc)||'null')}catch(e){}
   const att=v&&v.txt&&(!r||r.texte!==v.txt), ORD={preciser:o=>'retenir le devis '+o.devis,relire_ia:()=>'refaire le contrôle IA',atelier:()=>'lancer l’agent correcteur'};
-  return diagBloc(nbc)+`<div class="s" id="bcexp" data-bc="${esc(nbc)}"><h4>Demander au manager</h4>
+  return devisBloc(nbc)+diagBloc(nbc)+`<div class="s" id="bcexp" data-bc="${esc(nbc)}"><h4>Demander au manager</h4>
     ${r?`<div style="margin:0 0 10px;font-size:13px"><div><b>Tu as écrit</b> <span class="tag">${fr((r.quand||'').slice(0,10))} à ${esc((r.quand||'').slice(11,16))}</span> : « ${esc(r.texte)} »</div>
       <div style="margin-top:4px;white-space:pre-wrap"><b>Le manager :</b> ${esc(r.reponse||'')}</div>${(r.ordres||[]).length?`<div class="tag" style="margin-top:4px">Ordre donné : ${r.ordres.map(o=>esc((ORD[o.type]||(()=>o.type))(o))).join(', ')}</div>`:''}</div>`:''}${demEtat(nbc)}
     <textarea id="bcexp-t" rows="3" maxlength="600" placeholder="Ex. : supprimer cette commande, ou : le bon devis est le D2610000271, ou : changer le gestionnaire pour ..." style="width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--solid);color:var(--ink)"></textarea>
     <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><button class="btn prim" id="bcexp-go">Envoyer au manager</button>
       <span class="tag" id="bcexp-et">${att?'<span class="chip info">Envoyée</span> « '+esc(v.txt)+' » : réponse au prochain passage du robot (quelques minutes)':DEM_TXT}</span></div></div>`}
-function lierBlocBC(){lierDiag();const g=document.getElementById('bcexp-go');if(!g)return;const nbc=document.getElementById('bcexp').dataset.bc;
+function lierBlocBC(){lierDiag();lierDevisBC();const g=document.getElementById('bcexp-go');if(!g)return;const nbc=document.getElementById('bcexp').dataset.bc;
   g.onclick=async()=>{const t=document.getElementById('bcexp-t').value.trim().replace(/\s+/g,' '),et=document.getElementById('bcexp-et');
     if(t.length<5){et.textContent='Écris au moins quelques mots.';return}
     if(!confirm('Envoyer cette demande ? Le robot l’exécutera sur ce BC au prochain passage (y compris supprimer, annuler ou ressaisir si tu le demandes) :\n\n« '+t+' »'))return;
@@ -2746,7 +2794,9 @@ function controleFacture(f){
     const autres=FAC.filter(g=>g!==f&&!(g.numero&&g.numero===f.numero)&&cmdsF(g).some(([m])=>m===n)&&facSst(g)===nom&&!remplacee(g));
     // 30/11 : acompte puis solde (4938 de Rabah : 270 puis 150 pour 420 prévus) : si les factures ensemble font le prix prévu, ni écart ni doublon
     const solde=prix!=null&&mf!=null&&autres.length>0&&autres.every(g=>(g.montants||{})[n]!=null)&&Math.abs(mf+autres.reduce((t,g)=>t+g.montants[n],0)-prix)<1;
-    const avantF=solde?[]:autres.filter(g=>(g.recu||'')<(f.recu||'')), avant=avantF.map(g=>g.numero||g.fichier);
+    // 14/12 (audit) : deux factures reçues à la même minute (4513 : 2026-072 et 2026-073, 220 € chacune) : l'ordre du nom de fichier
+    // tranche, sinon les deux étaient « conformes » et « Valider les conformes » payait deux fois
+    const avantF=solde?[]:autres.filter(g=>(g.recu||'')<(f.recu||'')||((g.recu||'')===(f.recu||'')&&String(g.fichier)<String(f.fichier))), avant=avantF.map(g=>g.numero||g.fichier);
     const rq=[];if(!rap)rq.push('pas de rapport');if(prix==null)rq.push('prix pas dans l\'agenda');if(!solde&&prix!=null&&mf!=null&&Math.abs(mf-prix)>=1)rq.push('facturé '+eur(mf)+' au lieu de '+eur(prix));if(avant.length)rq.push('déjà sur la facture '+avant.join(', '));
     // 02/12 (Oussama ZARAI n° 11, « 3955+3960 3 900 ») : un montant commun à plusieurs commandes se compare à la somme de leurs prix
     const grp=(f.groupes||[]).find(g=>g[0].includes(n));let grpOk=false;
@@ -2767,6 +2817,12 @@ function controleFacture(f){
   const rempl=f.numero&&FAC.find(g=>g!==f&&g.numero===f.numero&&facSst(g)===nom&&g.ht!==f.ht&&(g.recu||'')>(f.recu||''));
   if(rempl)pb.push('remplacée par la version du '+fr((rempl.recu||'').slice(0,10)));
   const rempl2=!rempl&&remplacee(f);if(rempl2)pb.push('remplacée par la facture '+(rempl2.numero?'n° '+rempl2.numero+' ':'')+'reçue le '+fr((rempl2.recu||'').slice(0,10)));
+  // 14/12 (audit, J : durcir seulement) : jamais « conforme » ni validée d'un clic : expéditeur hors de la table des sociétés (le
+  // sous-traitant est alors deviné d'après les rapports), avoir, TVA douteuse
+  if(!f.sst&&!f.fournisseur)pb.push('expéditeur hors de la table des sociétés'+(nom?' (sous-traitant deviné : '+nom+')':''));
+  if(f.avoir||(f.ht!=null&&f.ht<0))pb.push('avoir : à déduire, jamais à payer');
+  if(f.ht>0&&f.ttc!=null&&!(f.ttc/f.ht>=0.999&&f.ttc/f.ht<=1.2501))pb.push('TTC '+eur(f.ttc)+' pour '+eur(f.ht)+' HT : TVA douteuse');
+  else if(f.ht>0&&f.ttc!=null&&f.tva>0.5&&Math.abs(f.ht-f.ttc)<0.02)pb.push('TVA lue ('+eur(f.tva)+') mais HT égal au TTC : TVA douteuse');
   if(dbf)pb.push(dbf.ht===f.ht?'même facture reçue 2 fois (le '+fr((dbf.recu||'').slice(0,10))+')':'facture n° '+f.numero+' déjà reçue avec un autre montant');
   if((f.deux_montants||[]).length)pb.push('montant à confirmer (deux montants sur une ligne)');   // gardien (02/12) : jamais conforme tant que la question est ouverte
   const lgE=lignes.filter(l=>l.rq.some(r=>/^facturé/.test(r))).length;if(lgE)pb.push(lgE+' ligne(s) à un autre prix');if(f.ht==null&&!f.erreur)pb.push('montant non trouvé');if(!lignes.length&&!f.erreur)pb.push(f.sans_pdf?'facture en lien : détail à ouvrir dans le mail':'aucune commande reconnue');if(horsL>=1)pb.push(eur(horsL)+' sur des lignes non reconnues');
@@ -2897,10 +2953,10 @@ function bapVue(L,eq,P){
   // 19/11 (J : « prépare une liste bon à payer que je valide d'un clic ») : trois paquets par sous-traitant : bon à payer
   // validé par J (coche partagée « bap: »), conformes pas encore validés (un clic les valide), à vérifier (écart, rapport manquant...).
   // Rien n'est payé ni envoyé d'ici : « Payé » reste une coche de J après son virement.
-  const som=l=>l.reduce((t,x)=>t+(x.f.ht||0),0), vl=l=>l.filter(x=>BAP.get(x.f.fichier)), ok=l=>l.filter(x=>!BAP.get(x.f.fichier)&&x.classe==='conforme'), ko=l=>l.filter(x=>!BAP.get(x.f.fichier)&&x.classe!=='conforme');
+  const som=l=>l.reduce((t,x)=>t+(x.f.avoir?-Math.abs(x.f.ht||0):(x.f.ht||0)),0), vl=l=>l.filter(x=>BAP.get(x.f.fichier)), ok=l=>l.filter(x=>!BAP.get(x.f.fichier)&&x.classe==='conforme'), ko=l=>l.filter(x=>!BAP.get(x.f.fichier)&&x.classe!=='conforme');
   const S=Object.entries(g).sort((a,b)=>som(vl(b[1]))-som(vl(a[1]))||som(ok(b[1]))-som(ok(a[1]))||som(b[1])-som(a[1]));
   document.getElementById('nbap').textContent=nonP.length?`${e0(som(vl(nonP)))} HT validés · ${ok(nonP).length} conforme(s) à valider · ${ko(nonP).length} à vérifier`:'';
-  const txt=(nom,l)=>`RMS BATIMENT - Bon à payer - ${nom} - ${fr(today)}\n\n`+l.map(x=>`Facture n° ${x.f.numero||x.f.fichier}${x.f.date?' du '+fr(x.f.date):''} : ${x.f.ht!=null?eur(x.f.ht):'?'} HT${x.f.ttc!=null&&x.f.ttc!==x.f.ht?' ('+eur(x.f.ttc)+' TTC)':''}`).join('\n')+`\n\nTotal à payer : ${eur(som(l))} HT`;
+  const txt=(nom,l)=>`RMS BATIMENT - Bon à payer - ${nom} - ${fr(today)}\n\n`+l.map(x=>`Facture n° ${x.f.numero||x.f.fichier}${x.f.date?' du '+fr(x.f.date):''} : ${x.f.ht!=null?eur(x.f.ht):'?'} HT${x.f.ttc!=null&&x.f.ttc!==x.f.ht?' ('+eur(x.f.ttc)+' TTC)':''}`).join('\n')+`\n\nTotal à payer : ${eur(som(l))} HT`+(l.some(x=>x.f.ht==null)?` (sans ${l.filter(x=>x.f.ht==null).length} facture(s) au montant inconnu : le virement est à compléter)`:'')+(l.some(x=>x.f.avoir||x.f.ht<0)?' (avoir(s) déduit(s))':'');
   document.getElementById('bap-corps').innerHTML=S.length?S.map(([nom,l])=>{const v=vl(l),o=ok(l),k=ko(l);
     return `<div class="s" style="margin:0 0 14px"><h4 style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span><b>${esc(nom)}</b></span>
       ${v.length?`<span class="chip ok">Bon à payer validé ${e0(som(v))} (${v.length})</span>`:''}${o.length?`<span class="chip info">Conformes à valider ${e0(som(o))} (${o.length})</span>`:''}${k.length?`<span class="chip warn">À vérifier ${e0(som(k))} (${k.length})</span>`:''}
@@ -3278,7 +3334,7 @@ vie();setInterval(vie,30000);clicsAttente();
 const propRes=n=>{const q=(PROPS[n]||{}).quoi;return (Array.isArray(q)?q:[q]).includes('ressaisie')};   // 17/11 : « ressaisie » = supprimer la commande en création puis la ressaisir (accord de J pour CE n°)
 const propAnn=n=>{const q=(PROPS[n]||{}).quoi;return (Array.isArray(q)?q:[q]).includes('annulation')};   // 24/11 : annulation proposée après enquête de l'IA (G34092)
 const PQ={annulation:'Annuler la commande',ressaisie:'Supprimer et ressaisir',pilote:'Pilote',gestionnaire:'Gestionnaire',libelle:'Libellé',vacant:'Logement vacant'};
-const propQuoi=q=>(Array.isArray(q)?q:[q]).filter(Boolean).map(x=>{if(/^acces:/.test(x))return 'Accès au logement';const m=/^(quantite|ligne):(.*)$/.exec(x);return m?(m[1]==='ligne'?'Ligne à ajouter ':'Quantité ligne ')+m[2]:(PQ[x]||x)}).join(', ');
+const propQuoi=q=>(Array.isArray(q)?q:[q]).filter(Boolean).map(x=>{if(/^acces:/.test(x))return 'Accès au logement';if(/^commentaire:/.test(x))return 'Commentaire interne';const m=/^(quantite|ligne):(.*)$/.exec(x);return m?(m[1]==='ligne'?'Ligne à ajouter ':'Quantité ligne ')+m[2]:(PQ[x]||x)}).join(', ');
 function propDetail(p){if(p.detail)return p.detail;const v=p.valeurs||{};   // 17/11 : à défaut de texte, dit les lignes proposées (quantités, ajouts)
   return [...Object.entries(v.quantites||{}).map(([c,q])=>'Ligne '+c+' : quantité '+q),...(v.ajouts||[]).map(c=>'Ajouter la ligne '+c)].join(' · ')}
 const propTs=n=>+(()=>{try{return localStorage.getItem('ts:prop:'+n)}catch(e){return 0}})()||0;
@@ -3614,7 +3670,34 @@ function unBandeau(){let vu=false;
     const e=document.getElementById(id);if(!e)return;const ok=(e.textContent||'').trim()&&pb(e);
     if(ok&&!vu){vu=true;e.style.display=''}else e.style.display='none'})}
 setInterval(unBandeau,1500);setTimeout(unBandeau,300);
-function journee(){journee0();try{accueil()}catch(e){console.error('Accueil',e)}}
+// J le 09/12 : carte « BC qui dorment » (BC non verts depuis plus de 10 jours, plus vieux d'abord), lecture seule, aucun bouton ;
+// calculée par dashboard_json.qui_dort sur le journal, sans les commandes que Nexxio donne facturées, annulées, clôturées ou terminées
+function dormeVue(){const z=document.getElementById('dorment');if(!z)return;const L=D.bc_dorment||[];
+  z.innerHTML=L.length?`<section class="c" style="margin-top:20px"><div class="c-t"><h3>BC qui dorment</h3></div><div class="c-h">Pas verts depuis plus de 10 jours, commande pas réglée dans Nexxio</div><div class="c-l">${L.slice(0,12).map(x=>`<div class="c-r" style="cursor:default"><span>${esc(x.n_bc)}${x.n_nexxio?' · '+esc(x.n_nexxio):''}</span><small>${esc(x.bailleur)} · ${x.risque==='rouge'?'rouge':'orange'} · ${x.jours} jours${x.nexxio?' · Nexxio : '+esc(x.nexxio):''}</small></div>`).join('')}${L.length>12?`<div class="tag">et ${L.length-12} autres</div>`:''}</div></section>`:''}
+// J le 10/12 : « Vieilles commandes à trier » : une coche « ne sera jamais faite » par commande (coche partagée vieille:<n°>),
+// SANS EFFET pour l'instant. Pas de case si le robot voit un signe de travaux (faits ou à venir) ou si la commande est « À suivre ».
+const VF={b:'',s:'',ouv:false};
+function vieillesVue(){const z=document.getElementById('vieilles');if(!z)return;const V=D.vieilles||{},L=V.lignes||[];
+  if(!L.length){z.innerHTML=V.erreur?`<section class="c" style="margin-top:20px"><div class="c-t"><h3>Vieilles commandes à trier</h3></div><div class="c-h">Liste non calculée : ${esc(V.erreur)}</div></section>`:'';return}
+  const bloque=x=>x.bloque.length?x.bloque:suivLire(x.n)?['dans « À suivre »']:[];
+  const cli=x=>x.client||'sans client', tri=L.filter(x=>!bloque(x).length), voir=L.filter(x=>bloque(x).length);
+  const somme=l=>l.reduce((a,x)=>a+(x.restant||0),0), coch=tri.filter(x=>VIEUX.get(x.n));
+  const filtre=x=>(!VF.b||cli(x)===VF.b)&&(!VF.s||x.statut===VF.s);
+  const opt=(v,l,t)=>`<option value="">${t}</option>`+l.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('');
+  const uniq=f=>[...new Set(L.map(f))].sort();
+  const ligne=(x,peut)=>`<tr><td>${peut?`<input type="checkbox" data-vieux="${esc(x.n)}"${VIEUX.get(x.n)?' checked':''} aria-label="ne sera jamais faite : ${esc(x.n)}">`:''}</td><td><a href="#" data-fiche="${esc(x.n)}"><b>${esc(x.n)}</b></a></td><td>${esc(cli(x))}</td><td>${esc(x.statut)}</td><td>${esc(x.libelle)}${peut?'':`<div class="b2">${esc(bloque(x).join(' · '))}</div>`}</td><td style="text-align:right;white-space:nowrap">${eur(x.restant)}</td><td>${x.rapport?'oui':'non'}</td><td>${x.rdv?fr(x.rdv):''}</td><td style="white-space:nowrap">${x.trace.length?esc(x.trace[1])+' '+fr(x.trace[0]):'aucune'}${x.cree?'':'<div class="b2">date de création inconnue</div>'}</td></tr>`;
+  const table=(l,peut)=>`<div class="wrap"><table><thead><tr><th>${peut?'Jamais faite':''}</th><th>N°</th><th>Bailleur</th><th>Statut</th><th>Libellé</th><th>Restant HT</th><th>Rapport</th><th>RDV</th><th>Dernière trace</th></tr></thead><tbody>${l.map(x=>ligne(x,peut)).join('')}</tbody></table></div>`;
+  const t=tri.filter(filtre), v=voir.filter(filtre);
+  z.innerHTML=`<section class="c" style="margin-top:20px"><div class="c-t"><h3>Vieilles commandes à trier</h3></div>
+    <div class="c-h">Ouvertes depuis plus de ${Math.round(V.jours/30)} mois : <b>${L.length}</b> commandes, <b>${eur(somme(L))}</b> restants · <b>${coch.length}</b> cochée(s) (${eur(somme(coch))}) · ${voir.length} à regarder. Cocher ne fait rien dans Nexxio pour l’instant.</div>
+    <details id="vieux-d"${VF.ouv?' open':''}><summary>Voir et cocher</summary>${VF.ouv?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><select id="vieux-b" aria-label="Bailleur">${opt(VF.b,uniq(cli),'Tous les bailleurs')}</select><select id="vieux-s" aria-label="Statut">${opt(VF.s,uniq(x=>x.statut),'Tous les statuts')}</select></div>
+      <h4>À trier (${t.length}), de la plus ancienne à la plus récente</h4>${table(t,true)}
+      <h4>À regarder : travaux peut-être faits, ou commande suivie (${v.length}), pas de case</h4>${table(v,false)}`:''}</details></section>`;
+  const d=document.getElementById('vieux-d');d.ontoggle=()=>{if(d.open!==VF.ouv){VF.ouv=d.open;vieillesVue()}};
+  ['b','s'].forEach(k=>{const e=document.getElementById('vieux-'+k);if(e)e.onchange=()=>{VF[k]=e.value;vieillesVue()}});
+  z.querySelectorAll('[data-vieux]').forEach(c=>c.onchange=()=>{VIEUX.set(c.dataset.vieux,c.checked);vieillesVue()});
+  z.querySelectorAll('[data-fiche]').forEach(a=>a.onclick=e=>{e.preventDefault();fiche(a.dataset.fiche)})}
+function journee(){try{vieillesVue()}catch(e){console.error('Vieilles',e)}journee0();try{accueil()}catch(e){console.error('Accueil',e)}try{dormeVue()}catch(e){console.error('Dorment',e)}}
 function journee0(){
   const d=new Date(today+'T12:00:00'), recul=d.getDay()===1?3:d.getDay()===0?2:1;
   const debut=jr(recul), nomJ=new Date(debut+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long'});
