@@ -2282,7 +2282,7 @@ function fiche(n){const o=NX[n];if(!o)return;__fi=n;recentAjout(n);const pl=o.pl
     ${planifBloc(n,pl,s)}${waBloc(n,pl)}${waCreneauBloc(n,pl)}
     ${rdvLoc(n,pl)}
     ${(o.ag||[]).length&&!agendaRedit(n,o,pl,s)?`<div class="s ag"><h4>Agenda</h4>${o.ag.sort((a,b)=>a.debut<b.debut?-1:1).map(e=>`<div>${fr(e.debut.slice(0,10))} ${esc(e.debut.slice(11,16))} · <b>${esc(e.equipe)}</b>${e.prix?' · '+eur(e.prix):''}<span class="b2">${esc(e.lieu)}${e.note?' · '+esc(e.note):''}</span></div>`).join('')}</div>`:''}
-    ${accesBloc(n)}${propBloc(n)}
+    ${accesBloc(n)}${lignesBloc(n)}${propBloc(n)}
     ${b.motif?`<div class="s note"><h4>Note du robot</h4>${noteRobot(b.motif,b.risque)}</div>`:''}
     ${suivBloc(n)}
     ${b.n_bc&&(['rouge','orange'].includes(b.risque)||/reprendre/i.test(b.statut||'')||(D.actions||{})['dem:'+b.n_bc])?blocBC(b.n_bc):''}
@@ -3343,6 +3343,7 @@ const propQuoi=q=>(Array.isArray(q)?q:[q]).filter(Boolean).map(x=>{if(/^acces:/.
 function propDetail(p){if(p.detail)return p.detail;const v=p.valeurs||{};   // 17/11 : à défaut de texte, dit les lignes proposées (quantités, ajouts)
   return [...Object.entries(v.quantites||{}).map(([c,q])=>'Ligne '+c+' : quantité '+q),...(v.ajouts||[]).map(c=>'Ajouter la ligne '+c)].join(' · ')}
 const propTs=n=>+(()=>{try{return localStorage.getItem('ts:prop:'+n)}catch(e){return 0}})()||0;
+function lignesBloc(n){const a=(D.actions||{})['lignes:'+n];return a?`<div class="s" id="lignesb"><h4>Lignes du BC (ton accord)</h4><div><span class="chip ${a.etat==='fait'?'ok':'bad'}">${esc(a.etat||'')}</span> ${esc(a.message||'')}</div></div>`:''}   // 14/12 (5409) : lignes_bc.py
 function accesBloc(n){const a=(D.acces||{})[n];if(!a||a.faite||!a.bc)return '';   // 01/12 : accès du BC à côté de ce que montre Nexxio au technicien
   const etat=a.ecart?`<span class="chip bad">Écart</span> ${esc(a.ecart)}`:a.erreur?`<span class="chip warn">Non lu</span>`:'<span class="chip ok">Conforme</span>';
   return `<div class="s" id="accesb"><h4>Accès au logement</h4><div>BC : <b>${esc(a.bc)}</b></div><div>Nexxio : <b>${esc(a.nexxio||'rien')}</b></div>
