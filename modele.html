@@ -2321,7 +2321,7 @@ const planDem=n=>{try{const v=NOTE.get('plan:'+n);return v?JSON.parse(v):null}ca
 /* J le 08/12 : « aller à l'essentiel » : une réussite tient en une ligne, le texte complet du robot est replié (« détail ») ;
    un échec ou un geste à moitié garde son texte entier. Affichage seulement : rien n'est changé dans les notes du robot. */
 const PLAN_OK=[/^mail de confirmation au gestionnaire$/,/^SMS de confirmation au locataire$/,/^planifiée le \d\d\/\d\d\/\d{4} à \d\d:\d\d( \([^)]*\))?$/,/^fin des prestations le [\d\/]+$/,
-  /^sous-traitant .+ (sur \d+ ligne\(s\)|relu sur la commande)$/,/^agenda de .+ : événement créé le [\d-]+ à \d\d:\d\d( \(relu\))?$/,/^ancien RDV retiré \(Re-planifier\)$/,/^accès au logement corrigé d.après le BC juste avant$/];
+  /^sous-traitant .+ (sur \d+ ligne\(s\)|relu sur la commande)$/,/^agenda de .+ : événement créé le [\d-]+ à \d\d:\d\d( \(relu\))?$/,/^part de .+ : tout le prix des lignes, [\d,]+ € HT, relue$/,/^ancien RDV retiré \(Re-planifier\)$/,/^accès au logement corrigé d.après le BC juste avant$/];
 function planCourt(m){const S=String(m||'').split(' ; ');if(!S.every(x=>PLAN_OK.some(r=>r.test(x))))return null;   // une phrase inconnue : tout reste visible
   const p=S.map(x=>/^planifiée le (\d\d\/\d\d)\/\d{4} à (\d\d:\d\d)/.exec(x)).find(Boolean);if(!p)return null;
   const q=S.map(x=>/^sous-traitant (.+?) (?:sur \d+ ligne|relu)/.exec(x)).find(Boolean);return 'Planifiée le '+p[1]+' à '+p[2]+(q?' · '+q[1]:'')}
@@ -2432,12 +2432,15 @@ function planControle(n,f){
   if(f.d&&f.d<today)att.push('la date est passée');
   ok.push('« Fin des prestations » : remplie par le robot à la date du RDV si Nexxio l\'exige');
   return {ok,att}}
+// manager (14/12) : RDV passé pendant l'attente du clic : ni l'annonce ni « C'est corrigé » ne le rendent possible, seulement une autre date ou heure
+const planPerime=a=>!!a&&a.cause==='date'&&/dépassé pendant l'attente/.test(a.message||'');
 function planBloque(n,f){
   const a=(D.actions||{})['plan:'+n];if(!a||a.etat!=='erreur'||f.fait)return '';
   const d=a.demande||{}, meme=k=>String(f[k]||'').toLowerCase()===String(d[k]||'').toLowerCase();
   if(a.cause==='nexxio')return 'à vérifier ou corriger dans Nexxio d\'abord';
   if(a.cause==='sst'&&meme('sst'))return 'même sous-traitant que l\'essai refusé';
-  if(a.cause==='date'&&meme('d')&&meme('h')&&meme('a'))return 'même date et même heure que l\'essai refusé';
+  if(planPerime(a)&&meme('d')&&meme('h'))return 'ce RDV est déjà passé : change la date ou l\'heure';
+  if(a.cause==='date'&&!planPerime(a)&&meme('d')&&meme('h')&&meme('a'))return 'même date et même heure que l\'essai refusé';
   return ''}
 function planControleHtml(c){return c.att.map(x=>`<span class="b2"><span class="chip warn">Attention</span> ${esc(x)}</span>`).join('')
   +`<span class="b2">${c.att.length?'':'<span class="chip ok">Prêt</span> '}${esc(c.ok.join(' · '))}</span>`}
@@ -2462,7 +2465,8 @@ function lierPlanif(n){const go=document.getElementById('pf-go');if(!go)return;c
   const lireForm=()=>({d:document.getElementById('pf-d').value,sst:document.getElementById('pf-s').value.trim(),sms:document.getElementById('pf-sms').checked,
     noms:[...document.querySelectorAll('#pf-l option')].map(o=>o.value)});
   const bloque=()=>{const v=i=>document.getElementById(i), r=planBloque(n,{...lireForm(),h:v('pf-h').value,a:v('pf-a').value}), coche=v('pf-fait').checked;
-    v('pf-bloc').hidden=!r;v('pf-pourquoi').textContent=r?r+'.':'';go.disabled=!!r&&!coche};
+    v('pf-bloc').hidden=!r;v('pf-pourquoi').textContent=r?r+'.':'';
+    const per=planPerime((D.actions||{})['plan:'+n]);v('pf-fait').parentElement.style.display=per?'none':'';go.disabled=!!r&&(!coche||per)};
   const controle=()=>planControle(n,lireForm()), montre=()=>{const z=document.getElementById('pf-ctl');if(z)z.innerHTML=planControleHtml(controle());bloque()};
   ['pf-h','pf-a','pf-fait'].forEach(i=>{const e=document.getElementById(i);e.addEventListener('input',bloque);e.addEventListener('change',bloque)});
   ['pf-d','pf-s','pf-sms'].forEach(i=>{const e=document.getElementById(i);e.addEventListener('input',montre);e.addEventListener('change',montre)});montre();
