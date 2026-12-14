@@ -1411,6 +1411,11 @@ arretVue();setInterval(arretVue,60000);
   // 16/11 (J, idée retenue) : la page en ligne restée 35 h sans rien recevoir ne se voyait que dans « État du robot »
   const fb=(D.etat_robot||[]).find(x=>/^Page en ligne/.test(x.titre)&&x.etat==='bad');
   if(fb)a.push(`<b>Page en ligne</b> plus alimentée (${esc(fb.detail)}) : sur téléphone, le tableau n'est plus à jour.`);
+  // 14/12 (audit des données) : une lecture en panne (plus de 4 fois son rythme) ou le code de la page en ligne non publié ne se voyaient que
+  // dans Chiffres › État du robot ; le suivi Nexxio et l'Extranet Alliade ont déjà leur ligne ci-dessus
+  const pw=(D.etat_robot||[]).find(x=>/^Code de la page en ligne/.test(x.titre)&&x.etat==='bad');
+  if(pw)a.push(`<b>Page en ligne (téléphone)</b> pas mise à jour : ${esc(pw.detail)}.`);
+  (D.etat_robot||[]).filter(x=>x.etat==='bad'&&/^(Sous-traitants des commandes|Rapports d'intervention|Agendas Google|Factures des sous-traitants|Factures émises)/.test(x.titre)).forEach(x=>a.push(`<b>${esc(x.titre)}</b> pas relu(es) à temps : ${esc(x.detail)}.`));
   document.getElementById('alerte-cx').innerHTML=a.join('<br>');
 })();
 
