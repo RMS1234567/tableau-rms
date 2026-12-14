@@ -1409,12 +1409,16 @@ arretVue();setInterval(arretVue,60000);
   if(vieux>45)a.push(`<b>Tableau de bord</b> pas régénéré depuis ${vieux<90?vieux+' min':Math.round(vieux/60)+' h'} : ce qui est affiché date de ce moment.`);
   if(s&&now-s>60*60000&&!(av&&/suivi Nexxio/.test(av.detail)))a.push(`<b>Nexxio</b> pas relu depuis le ${s.toLocaleDateString('fr-FR')} à ${s.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})} : connexion ou mot de passe Nexxio à vérifier sur le PC du robot.`);
   // 16/11 (J, idée retenue) : la page en ligne restée 35 h sans rien recevoir ne se voyait que dans « État du robot »
-  const fb=(D.etat_robot||[]).find(x=>/^Page en ligne/.test(x.titre)&&x.etat==='bad');
+  const fb=(D.etat_robot||[]).find(x=>/^Page en ligne \(Firebase\)/.test(x.titre)&&x.etat==='bad');
   if(fb)a.push(`<b>Page en ligne</b> plus alimentée (${esc(fb.detail)}) : sur téléphone, le tableau n'est plus à jour.`);
   // 14/12 (audit des données) : une lecture en panne (plus de 4 fois son rythme) ou le code de la page en ligne non publié ne se voyaient que
   // dans Chiffres › État du robot ; le suivi Nexxio et l'Extranet Alliade ont déjà leur ligne ci-dessus
-  const pw=(D.etat_robot||[]).find(x=>/^Code de la page en ligne/.test(x.titre)&&x.etat==='bad');
+  const vref=(D.etat_robot||[]).find(x=>x.titre==='Version du robot refusée par le lanceur'&&x.etat==='bad');
+  if(vref)a.push(`<b>Nouvelle version refusée</b> : ${esc(vref.detail)}.`);
+  const pw=(D.etat_robot||[]).find(x=>/^(Code de la page en ligne|Page en ligne : publiée)/.test(x.titre)&&x.etat==='bad');
   if(pw)a.push(`<b>Page en ligne (téléphone)</b> pas mise à jour : ${esc(pw.detail)}.`);
+  const sv=(D.etat_robot||[]).find(x=>/^Surveillant \(GitHub\)/.test(x.titre)&&x.etat==='bad');   // le filet de sécurité lui-même est coupé : personne ne serait prévenu
+  if(sv)a.push(`<b>Surveillant</b> : ${esc(sv.detail)}`);
   (D.etat_robot||[]).filter(x=>x.etat==='bad'&&/^(Sous-traitants des commandes|Rapports d'intervention|Agendas Google|Factures des sous-traitants|Factures émises)/.test(x.titre)).forEach(x=>a.push(`<b>${esc(x.titre)}</b> pas relu(es) à temps : ${esc(x.detail)}.`));
   document.getElementById('alerte-cx').innerHTML=a.join('<br>');
 })();
