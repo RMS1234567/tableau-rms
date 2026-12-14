@@ -2821,7 +2821,7 @@ const serieF=f=>{if(!SERIEF){SERIEF=new Map();const g={};
   FAC.forEach(h=>{const s=h.sst||h.nom||'';if(h.numero&&s&&!h.illisible&&!h.fournisseur)(g[s+'\u0001'+h.numero]=g[s+'\u0001'+h.numero]||[]).push(h)});
   Object.entries(g).forEach(([k,l])=>{l.sort((a,b)=>(a.recu||'')<(b.recu||'')?-1:(a.recu||'')>(b.recu||'')?1:(a.fichier<b.fichier?-1:1));
     let rang=-1,debut=null,der=null;
-    l.forEach(h=>{let meme=false;const j=new Date(h.date||h.recu);
+    l.forEach(h=>{let meme=false;const j=new Date((h.date||h.recu||'').slice(0,10)+'T00:00:00Z');
       if(der){const cm=(h.commandes||[]).map(x=>String(x[0])).sort().join('|'),cd=(der.commandes||[]).map(x=>String(x[0])).sort().join('|');
         const he=h.ht!=null&&h.ht===der.ht,bo=isNaN(j)||isNaN(debut)||Math.abs(j-debut)<120*864e5||j.getUTCFullYear()===debut.getUTCFullYear();
         meme=((isNaN(j)||isNaN(debut)||Math.abs(j-debut)<60*864e5)&&(he||(cm!==''&&cm===cd)))||(bo&&he&&cm!==''&&cm===cd)}
@@ -3038,7 +3038,7 @@ function bapVue(L,eq,P){
   const txt=(nom,l)=>`RMS BATIMENT - Bon à payer - ${nom} - ${fr(today)}\n\n`+l.map(x=>`Facture n° ${x.f.numero||x.f.fichier}${x.f.date?' du '+fr(x.f.date):''} : ${x.f.ht!=null?eur(x.f.ht):'?'} HT${x.f.ttc!=null&&x.f.ttc!==x.f.ht?' ('+eur(x.f.ttc)+' TTC)':''}`).join('\n')+`\n\nTotal à payer : ${eur(som(l))} HT`+(l.some(x=>x.f.ht==null)?` (sans ${l.filter(x=>x.f.ht==null).length} facture(s) au montant inconnu : le virement est à compléter)`:'')+(l.some(x=>x.f.avoir||x.f.ht<0)?' (avoir(s) déduit(s))':'');
   // 14/12 (audit) : « À regarder avant tout paiement » : les factures au rattachement douteux, sur une commande annulée ou en doublon possible,
   // avec la raison en clair ; ne change ni la classe ni la validation, J décide
-  const RAIS=[[/rattachement douteux/,'rattachement douteux'],[/commande annulée/,'commande annulée'],[/déjà facturée|même facture reçue|déjà reçue avec un autre montant|^remplacée/,'doublon possible']];
+  const RAIS=[[/rattachement douteux/,'rattachement douteux'],[/commande annulée/,'commande annulée'],[/déjà facturée|même facture reçue|déjà reçue avec un autre montant|^remplacée|doublon possible|facture illisible/,'doublon possible']];
   const dout=nonP.map(x=>({x,r:[...new Set(RAIS.filter(([re])=>x.pb.some(p=>re.test(p))).map(r=>r[1]))]})).filter(o=>o.r.length);
   const banDout=dout.length?`<div class="s" id="bap-dout" style="margin:0 0 14px;border-left:3px solid var(--rouge,#c0392b);padding-left:10px"><h4 style="margin:0 0 6px"><b>À regarder avant tout paiement</b> <span class="chip bad">${dout.length}</span></h4><div class="b2" style="margin:0 0 6px">Factures dont le rattachement est douteux, sur une commande annulée ou possiblement en doublon : jamais conformes, rien n'est décidé à ta place.</div>
     ${dout.map(o=>`<div data-f="${esc(o.x.f.fichier)}" style="cursor:pointer;margin:2px 0"><b>${esc(o.x.nom||'Sous-traitant inconnu')}</b> · facture ${esc(o.x.f.numero||o.x.f.fichier)} · ${o.x.f.ht!=null?eur(o.x.f.ht):'?'} HT : ${o.r.map(r=>`<span class="chip warn">${r}</span>`).join(' ')}</div>`).join('')}</div>`:'';
