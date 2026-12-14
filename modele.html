@@ -2195,22 +2195,26 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-conf
   if(!confirm(CONF_V[c.geste].toUpperCase()+' la commande '+c.n+' (BC '+nbc+') dans Nexxio ?\n\nTa phrase : « '+c.txt+' »\n\nTon clic vaut accord pour cette commande seulement.'))return;
   NOTE.set('mgr:conf:'+nbc,JSON.stringify({q:Date.now(),dem:a.ts,geste:c.geste,n:c.n,par:WEB?webQui():''}));z.innerHTML='<span class="chip info">Confirmation envoyée</span> <span class="tag">le robot le fait à son prochain passage</span>'});
 function demEtat(nbc){const a=(D.actions||{})['dem:'+nbc];if(!a)return '';const nf=/(non fait|rien fait|n[’']a pas|aucune commande|impossible|refus|bloqu)/i.test(a.message||''),ok=/^(ok|fait|faite)/i.test(a.etat||'')&&!nf,ko=/(echec|échec|refus|erreur|non)/i.test(a.etat||'')||nf;   // le robot met parfois etat=ok avec un message « non fait » : pas de pastille verte alors
+  const dit=a.phrase?`<div class="tag">Tu as écrit : « ${esc(a.phrase)} »</div>`:'';
   const msg=String(a.message||''),res=/Résultat : ([\s\S]*)$/.exec(msg);   // tout le résultat reste visible : jamais un geste à moitié caché
-  if(ok&&!PAS_FINI.test(msg)&&res)return `<div style="margin-top:6px"><span class="chip ok">Fait</span> ${esc(res[1])}${replie(`<span class="b2">${esc(msg)}${a.ordre?' · ordre : '+esc(a.ordre):''}${a.par?' · demandé par '+esc(a.par):''}</span>`)}${confBouton(nbc,a)}</div>`;
-  return `<div style="margin-top:6px"><span class="chip ${a.etat==='à confirmer'?'warn':ok?'ok':ko?'bad':'info'}">${esc(a.etat||'')}</span> ${esc(a.message||'')}${a.ordre?` <span class="tag">ordre : ${esc(a.ordre)}</span>`:''}${a.par?` <span class="tag">demandé par ${esc(a.par)}</span>`:''}${confBouton(nbc,a)}</div>`}
+  if(ok&&!PAS_FINI.test(msg)&&res)return `<div style="margin-top:6px"><span class="chip ok">Fait</span> ${esc(res[1])}${replie(`<span class="b2">${esc(msg)}${a.ordre?' · ordre : '+esc(a.ordre):''}${a.par?' · demandé par '+esc(a.par):''}</span>`)}${dit}${confBouton(nbc,a)}</div>`;
+  return `<div style="margin-top:6px"><span class="chip ${a.etat==='à confirmer'?'warn':ok?'ok':ko?'bad':'info'}">${esc(a.etat||'')}</span> ${esc(a.message||'')}${a.ordre?` <span class="tag">ordre : ${esc(a.ordre)}</span>`:''}${a.par?` <span class="tag">demandé par ${esc(a.par)}</span>`:''}${dit}${confBouton(nbc,a)}</div>`}
 // 23/11 : diagnostic IA d'un BC rouge : la cause en une phrase ; s'il y a une question, un bouton par réponse (un clic = cette décision, coche diag:<n° BC>
-// {i,label,par}) ; après le clic « Ta décision : … » puis l'état de l'atelier. Le robot (reponses_diagnostics) note la réponse et lance l'atelier sur ce BC.
+// {i,label,par}) ; après le clic « Ta décision : … » puis l'état de l'atelier. Le robot (reponses_diagnostics) note la réponse ; il ne lance l'atelier que pour une règle de code (decisions_rouges.suite, 14/12).
 function diagBloc(nbc){const d=(D.diagnostics||{})[nbc];if(!d||!d.cause)return '';
   // vu le 25/11 (CO1126L8800711, saisi 5329 orange à 12:51) : « Pourquoi ce BC est rouge » restait sur un BC qui ne l'est plus
-  const lr=[...L].reverse().find(x=>x.n_bc===nbc);if(lr&&lr.risque&&lr.risque!=='rouge')return '';let v=null;try{v=JSON.parse(NOTE.get('diag:'+nbc)||'null')}catch(e){}
+  // 14/12 : la décision de J et sa suite restent lisibles quand le BC n'est plus rouge (il ne savait jamais ce qu'elle avait donné)
+  const lr=[...L].reverse().find(x=>x.n_bc===nbc),plus=lr&&lr.risque&&lr.risque!=='rouge';if(plus&&!d.reponse)return '';let v=null;try{v=JSON.parse(NOTE.get('diag:'+nbc)||'null')}catch(e){}
   const rep=d.reponse||null,choix=rep||(v&&v.label?v:null),Q=(d.reponses||[]).length&&d.question;
-  return `<div class="s" id="diag" data-bc="${esc(nbc)}"><h4>Pourquoi ce BC est rouge</h4><div>${esc(d.cause)}</div>
-    ${choix?`<div style="margin-top:8px"><span class="chip ${rep?'ok':'info'}">${rep?'Décision prise':'Envoyée'}</span> <b>Ta décision : ${esc(choix.label)}</b>${rep&&rep.effet?'<div class="tag">'+esc(rep.effet)+'</div>':''}${rep&&rep.atelier?'<div class="tag">Atelier : '+esc(rep.atelier)+'</div>':(rep?'':'<div class="tag">Le robot la prend au prochain passage (quelques minutes).</div>')}</div>`
-      :Q?`<div style="margin-top:8px"><b>${esc(d.question)}</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${d.reponses.map((x,i)=>`<div style="display:flex;flex-direction:column;gap:2px;max-width:220px"><button class="btn prim" data-diag="${i}">${esc(x.label)}</button><span class="tag">${esc(x.effet||'')}</span></div>`).join('')}</div>${FB?'':'<div class="tag" style="margin-top:6px;color:var(--rouge)">Page locale : une décision ne serait pas transmise au robot. Ouvre le tableau en ligne.</div>'}</div>`:''}</div>`}
+  return `<div class="s" id="diag" data-bc="${esc(nbc)}"><h4>${plus?'Pourquoi ce BC était rouge':'Pourquoi ce BC est rouge'}</h4><div>${esc(d.cause)}</div>
+    ${choix?`<div style="margin-top:8px"><span class="chip ${rep?'ok':'info'}">${rep?'Décision prise':'Envoyée'}</span> <b>Ta décision : ${esc(choix.label)}</b>${rep?`<div style="margin-top:4px">${rep.suite==='main'?'<span class="chip warn">À faire à la main</span> ':''}${esc(rep.bilan||'')}</div>`:''}${rep&&rep.suite==='regle'?`${rep.effet?'<div class="tag">'+esc(rep.effet)+'</div>':''}<div class="tag">Atelier : ${esc(rep.resultat||rep.atelier||'')}</div>`:(rep?'':'<div class="tag">Le robot la note au prochain passage (quelques minutes).</div>')}</div>`
+      :Q?`<div style="margin-top:8px"><b>${esc(d.question)}</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${d.reponses.map((x,i)=>`<div style="display:flex;flex-direction:column;gap:2px;max-width:220px"><button class="btn prim" data-diag="${i}">${esc(x.label)}</button><span class="tag">${esc(x.effet||'')}</span>${x.annonce?`<span class="tag"><b>${esc(x.annonce)}</b></span>`:''}</div>`).join('')}</div>${FB?'':'<div class="tag" style="margin-top:6px;color:var(--rouge)">Page locale : une décision ne serait pas transmise au robot. Ouvre le tableau en ligne.</div>'}</div>`:''}</div>`}
 function lierDiag(){const el=document.getElementById('diag');if(!el)return;const nbc=el.dataset.bc,d=(D.diagnostics||{})[nbc]||{};
   el.querySelectorAll('[data-diag]').forEach(b=>b.onclick=()=>{const i=+b.dataset.diag,x=(d.reponses||[])[i];if(!x)return;
     if(!FB){toast('Page locale : cette décision ne serait PAS transmise au robot. Ouvre le tableau en ligne.');return}
     NOTE.set('diag:'+nbc,JSON.stringify({i,label:x.label,par:WEB?webQui():''}));toast('Décision envoyée : '+x.label);
+    // 14/12 : geste que le robot sait faire : la demande est préparée dans la case du manager ; J la relit et l'envoie (mêmes gardes)
+    const z=document.getElementById('bcexp-t');if(x.suite==='demande'&&x.demande&&z&&!z.value.trim()){z.value=x.demande;z.focus()}
     const f=document.getElementById('diag');if(f)f.outerHTML=diagBloc(nbc);lierDiag()})}
 // J le 11/12 (« Il me le propose en un clic ») : BC rouge qui ressemble à un seul devis du suivi (même client, même total au
 // centime) ; un clic = ce BC par ce devis (coche dvbc:<n° BC> {num,par}), joué une fois par le robot avec toutes ses gardes
@@ -2295,7 +2299,7 @@ function fiche(n){const o=NX[n];if(!o)return;__fi=n;recentAjout(n);const pl=o.pl
     ${partZeroBloc(n,s,ht)}${planifBloc(n,pl,s)}${waBloc(n,pl)}${waCreneauBloc(n,pl)}
     ${rdvLoc(n,pl)}
     ${(o.ag||[]).length&&!agendaRedit(n,o,pl,s)?`<div class="s ag"><h4>Agenda</h4>${o.ag.sort((a,b)=>a.debut<b.debut?-1:1).map(e=>`<div>${fr(e.debut.slice(0,10))} ${esc(e.debut.slice(11,16))} · <b>${esc(e.equipe)}</b>${e.prix?' · '+eur(e.prix):''}<span class="b2">${esc(e.lieu)}${e.note?' · '+esc(e.note):''}</span></div>`).join('')}</div>`:''}
-    ${accesBloc(n)}${occBloc(n)}${lignesBloc(n)}${propBloc(n)}
+    ${accesBloc(n)}${occBloc(n)}${iaRatBloc(n)}${lignesBloc(n)}${propBloc(n)}
     ${b.motif?`<div class="s note"><h4>Note du robot</h4>${noteRobot(b.motif,b.risque)}</div>`:''}
     ${suivBloc(n)}
     ${b.n_bc&&(['rouge','orange'].includes(b.risque)||/reprendre/i.test(b.statut||'')||(D.actions||{})['dem:'+b.n_bc])?blocBC(b.n_bc):''}
@@ -3415,6 +3419,8 @@ const propQuoi=q=>(Array.isArray(q)?q:[q]).filter(Boolean).map(x=>{if(/^acces:/.
 function propDetail(p){if(p.detail)return p.detail;const v=p.valeurs||{};   // 17/11 : à défaut de texte, dit les lignes proposées (quantités, ajouts)
   return [...Object.entries(v.quantites||{}).map(([c,q])=>'Ligne '+c+' : quantité '+q),...(v.ajouts||[]).map(c=>'Ajouter la ligne '+c)].join(' · ')}
 const propTs=n=>+(()=>{try{return localStorage.getItem('ts:prop:'+n)}catch(e){return 0}})()||0;
+function iaRatBloc(n){const x=(D.ia_rattrapage||{})[n];if(!x)return '';const ko=x.etat==='écarts',dt=String(x.quand||'').slice(8,10)+'/'+String(x.quand||'').slice(5,7);
+  return `<div class="s" id="iarat"><h4>Contrôle IA de rattrapage</h4><div><span class="chip ${ko||x.etat==='doute'?'warn':x.etat==='conforme'||x.etat==='expliqué'?'ok':''}">${esc({'écarts':'Écarts','doute':'Doute','à refaire':'Sans réponse','conforme':'Conforme','expliqué':'Conforme'}[x.etat]||'Non contrôlé')}</span> ${esc([...(x.ecarts||[]),x.detail].filter(Boolean).join(' ; '))} <small>(lu le ${esc(dt)}, affichage seulement)</small></div>${ko||x.etat==='doute'?'<div class="b2">À faire : comparer le BC et la commande, puis corriger dans Nexxio ou demander la correction au manager (« Expliquer au manager »).</div>':''}</div>`}
 function occBloc(n){const o=(D.occupants||{})[n],m=(D.montants_bc||{})[n];return (m?`<div class="s" id="mtbc"><h4>Montant du BC</h4><div><span class="chip warn">À vérifier</span> ${esc(m)}</div></div>`:'')+(o?`<div class="s" id="occb"><h4>Occupant</h4><div><span class="chip warn">À vérifier</span> ${esc(o.detail)}</div></div>`:'')}   // 14/12 : commande saisie à la main
 function lignesBloc(n){const a=(D.actions||{})['lignes:'+n];return a?`<div class="s" id="lignesb"><h4>Lignes du BC (ton accord)</h4><div><span class="chip ${a.etat==='fait'?'ok':'bad'}">${esc(a.etat||'')}</span> ${esc(a.message||'')}</div></div>`:''}   // 14/12 (5409) : lignes_bc.py
 function accesBloc(n){const a=(D.acces||{})[n];if(!a||a.faite||!a.bc)return '';   // 01/12 : accès du BC à côté de ce que montre Nexxio au technicien
