@@ -989,7 +989,7 @@ body.imprime-releve #p-sst #releve th{color:inherit;border-bottom:1px solid var(
     <div class="wrap" id="fcli" style="margin:0 0 12px"></div>
     <div class="wrap"><table><thead><tr><th>Nexxio</th><th>N° BC</th><th>Client</th><th>Commune</th><th>Statut</th><th class="num">Rapports</th><th>Rapport reçu le</th><th class="num">Restant à facturer</th><th>PDF</th><th>Facturé</th></tr></thead><tbody id="tfact"></tbody></table></div></section>
   <section class="card vue" data-v="aplan" hidden><h2><span>À planifier : RDV à prendre</span><span class="tag" id="naplan"></span></h2>
-    <p class="sub" style="padding-bottom:10px">Prises en compte dans Nexxio, sans rendez-vous. La plus ancienne en premier. Locataire et travaux lus dans le BC : cliquer sur le numéro pour appeler.</p>
+    <p class="sub" style="padding-bottom:10px">Prises en compte dans Nexxio, sans rendez-vous. De la plus ancienne saisie à la plus récente (date de la commande dans Nexxio ; sans date, en tête). Les boutons filtrent, ils ne trient pas. Locataire et travaux lus dans le BC : cliquer sur le numéro pour appeler.</p>
     <div class="seg" id="fap" style="margin:0 0 12px;flex-wrap:wrap;height:auto"></div>
     <details class="det" id="serie" style="margin:0 0 12px"><summary>Préparer la série (essai : rien ne part) · <span id="nserie"></span></summary>
       <p class="sub" style="padding-bottom:6px">Trois sous-traitants probables par commande, pré-remplis seulement dans les cas nets. Vous choisissez et vous cochez : rien n'est écrit dans Nexxio ni dans un agenda, aucun SMS. Votre choix sert aux propositions suivantes. Jours fériés et congés non connus.</p>
@@ -1776,8 +1776,8 @@ function planning(){
     if(e.epuise)return {p:5,t:'3 appels sans RDV : WhatsApp ou courrier',c:'warn'};
     if(e.n)return {p:3,t:'Rappeler le locataire ('+e.n+'/3)',c:'info'};
     return g.nom?{p:3,t:'Appeler le locataire',c:'info'}:{p:6,t:'Locataire non lu : voir le BC',c:''}};
-  const ageJ=x=>{const d=dcmd(x);return d?Math.round((new Date(today)-new Date(d))/864e5):null};
-  const a=base(fap).filter(cherche).filter(FAP[fap][1]).sort((u,w)=>prochaine(u).p-prochaine(w).p||((dcmd(u)||'9')<(dcmd(w)||'9')?-1:1)), rt=retard.filter(cherche), v=venir.filter(cherche), co=cours.filter(cherche);
+  const jourJ=x=>(L.find(l=>l.n_nexxio===x.n_nexxio)||{}).jour||'';
+  const a=base(fap).filter(cherche).filter(FAP[fap][1]), rt=retard.filter(cherche), v=venir.filter(cherche), co=cours.filter(cherche);
   document.getElementById('naplan').textContent=(aplan.length?aplan.length+' commande(s)':'')+(vieilles?` · ${vieilles} de plus de 3 mois dans « Qui dorment »`:'');
   // J le 12/11 : numéro du locataire (cliquable) et topo des travaux, pour prendre les RDV au téléphone
   const telF=t=>String(t).replace(/\D/g,'').replace(/(\d{2})(?=\d)/g,'$1 ');
@@ -1791,8 +1791,9 @@ function planning(){
       +(ap.length?(e=>`<span class="b2"><span class="chip ${e.rdv?'ok':e.epuise?'bad':'info'}" title="${esc(ap.map((s,i)=>{const x=appelInfo(s);return 'Appel '+(i+1)+' : '+fr(x.d.slice(0,10))+' '+x.d.slice(11,16)+(x.r?' · '+x.r:'')}).join('\n'))}">${e.rdv?'RDV pris':ap.length+'/3 appel'+(ap.length>1?'s':'')}${e.der.r&&!e.rdv?' · '+esc(e.der.r):''} · ${fr(e.der.d.slice(0,10))}</span></span>`)(etatAppels(x.n_nexxio)):'')
       +(cm?`<span class="b2" title="${esc(cm)}">« ${esc(cm.slice(0,40))}${cm.length>40?'…':''} »</span>`:'')};
   const topoL=x=>{const g=(D.logements||{})[x.n_nexxio];return g&&g.topo?esc(g.topo):note(x)};
-  document.getElementById('taplan').innerHTML=a.length?a.map(x=>`<tr><td class="nw"><b>${esc(x.n_nexxio)}</b><span class="b2">${esc(x.n_bc)}</span></td><td>${(o=>`<span class="chip ${o.c}">${esc(o.t)}</span>`)(prochaine(x))}${ageJ(x)!=null?`<span class="b2">reçue il y a ${ageJ(x)} j</span>`:''}</td><td>${cli(x)}<span class="b2">${esc(x.commune)}</span></td><td class="nw">${loc(x)}</td><td class="motif"><div class="c">${topoL(x)}</div></td><td>${esc((x.pilote||'').split(' ')[0])}${x.sst?`<span class="b2">◉ ${esc(x.sst)}</span>`:propSst(x)}</td><td class="num">${eur(x.ht)}</td><td>${pdfA(x.pdf)}</td></tr>`).join(''):'<tr><td colspan="8" class="vide">Tout est planifié.</td></tr>';
-  serieVue(a);
+  const aT=aplTri(a,x=>dcmd(x)||jourJ(x));
+  document.getElementById('taplan').innerHTML=aT.length?aT.map((x,i)=>`<tr><td class="nw"><span class="tag" title="Rang : de la plus ancienne saisie à la plus récente">${i+1}.</span> <b>${esc(x.n_nexxio)}</b><span class="b2">${esc(x.n_bc)}</span></td><td>${(o=>`<span class="chip ${o.c}">${esc(o.t)}</span>`)(prochaine(x))}${aplDate(x,{nexxio:DCMD[x.n_nexxio]||'',journal:jourJ(x)},today)}</td><td>${cli(x)}<span class="b2">${esc(x.commune)}</span></td><td class="nw">${loc(x)}</td><td class="motif"><div class="c">${topoL(x)}</div></td><td>${esc((x.pilote||'').split(' ')[0])}${x.sst?`<span class="b2">◉ ${esc(x.sst)}</span>`:propSst(x)}</td><td class="num">${eur(x.ht)}</td><td>${pdfA(x.pdf)}</td></tr>`).join(''):'<tr><td colspan="8" class="vide">Tout est planifié.</td></tr>';
+  serieVue(aT);
   document.getElementById('ncles').textContent=cles.length?cles.length+' logement(s) · '+new Set(cles.map(agenceDe)).size+' agence(s)':'';
   const kc=cles.filter(cherche);
   document.getElementById('tcles').innerHTML=kc.length?kc.map((x,i)=>{const g=LOGS[x.n_nexxio]||{}, ag=agenceDe(x);
@@ -3612,6 +3613,14 @@ function serieVue(liste){const S=D.serie, bloc=document.getElementById('serie');
       NOTE.set('serie:'+n,JSON.stringify(ch));q('.se-pq').innerHTML=serieRaison(l,sst);q('.se-ch').textContent=serieCharge(S,sst,q('.se-d').value);serieCompte()};
     q('.se-sst').onchange=()=>garder('sst');q('.se-d').onchange=()=>garder('d');q('.se-h').onchange=()=>garder('h');q('.se-ok').onchange=()=>garder('ok')});
   serieCompte()}
+/* « À planifier » (J, 14/12 : « trie les par date de saisie pour pas qu'on se perde ») : la plus ancienne saisie en premier, tous groupes confondus.
+   Date prise = DCMD (date de la commande dans Nexxio) ; à défaut le jour du journal du robot (dit sur la ligne) ; sans date : en tête (« date non lue »).
+   À date égale : n° Nexxio croissant. Les filtres du haut filtrent, ils ne trient plus. */
+function aplTri(liste,date){const k=x=>String(date(x)||'');return liste.slice().sort((u,w)=>{const a=k(u),b=k(w);if(a!==b)return a<b?-1:1;const p=+u.n_nexxio,q=+w.n_nexxio;if(p!==q&&!isNaN(p)&&!isNaN(q))return p-q;return String(u.n_nexxio)<String(w.n_nexxio)?-1:1})}
+function aplDate(x,jours,auj){const d=jours.nexxio||'',j=jours.journal||'';const dd=d||j;if(!dd)return '<span class="b2"><span class="chip warn">date non lue</span></span>';
+  const n=Math.round((new Date(auj)-new Date(dd))/864e5);
+  const age=n>=0?` · il y a ${n} j`:'';
+  return d?`<span class="b2">saisie le ${jm(d)}${age}</span>`:`<span class="b2" title="Date de la commande non lue dans Nexxio : jour où le robot a lu le BC">reçue le ${jm(j)} (journal du robot)${age}</span>`}
 function aPlanifier(){const R=new Map((D.a_planifier||[]).map((n,i)=>[n,i]));return (D.planning||[]).filter(x=>R.has(x.n_nexxio)).sort((a,b)=>R.get(a.n_nexxio)-R.get(b.n_nexxio))}   // calculée par tableau.a_planifier (Python)
 function tresorerie(){const el=document.getElementById('treso');if(!el)return;
   const age=f=>Math.round((new Date(today)-new Date(f.date))/864e5);
