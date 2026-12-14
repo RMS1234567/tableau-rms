@@ -1417,6 +1417,8 @@ arretVue();setInterval(arretVue,60000);
   if(vref)a.push(`<b>Nouvelle version refusée</b> : ${esc(vref.detail)}.`);
   const pw=(D.etat_robot||[]).find(x=>/^(Code de la page en ligne|Page en ligne : publiée)/.test(x.titre)&&x.etat==='bad');
   if(pw)a.push(`<b>Page en ligne (téléphone)</b> pas mise à jour : ${esc(pw.detail)}.`);
+  const dia=(D.etat_robot||[]).find(x=>x.titre==='Dépense IA'&&x.etat==='bad');
+  if(dia)a.push(`<b>Dépense IA</b> : ${esc(dia.detail)}`);
   const sv=(D.etat_robot||[]).find(x=>/^Surveillant \(GitHub\)/.test(x.titre)&&x.etat==='bad');   // le filet de sécurité lui-même est coupé : personne ne serait prévenu
   if(sv)a.push(`<b>Surveillant</b> : ${esc(sv.detail)}`);
   (D.etat_robot||[]).filter(x=>x.etat==='bad'&&/^(Sous-traitants des commandes|Rapports d'intervention|Agendas Google|Factures des sous-traitants|Factures émises)/.test(x.titre)).forEach(x=>a.push(`<b>${esc(x.titre)}</b> pas relu(es) à temps : ${esc(x.detail)}.`));
