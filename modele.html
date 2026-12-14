@@ -2002,7 +2002,7 @@ document.getElementById('qd').oninput=devisVue;document.getElementById('voirdem'
 /* ---------- chiffre du mois ---------- */
 /* ---------- santé des données (13/11, J : « rendre toutes les données le plus juste possible ») ---------- */
 // 14/11 (J, roadmap) : « État du robot » (dernier passage de chaque tâche, erreurs du jour) affiché comme la santé des données
-setTimeout(function(){[['sante','sante-l','nsante'],['etat_robot','etat-l','netat']].forEach(function([cle,idl,idn]){const S=(D[cle]||[]).slice(),el=document.getElementById(idl);if(!el)return;   // après l'index NX
+setTimeout(function(){[['sante','sante-l','nsante'],['etat_robot','etat-l','netat']].forEach(function([cle,idl,idn]){const S=(D[cle]||[]).slice(),el=document.getElementById(idl);if(!el)return;if(cle==='sante')try{S.push(...santeFactures())}catch(e){S.push({titre:'Factures contre l\'agenda',etat:'warn',detail:'contrôle d\'ensemble impossible : '+e.message,exemples:[]})}   // après l'index NX
   // les lignes sont figées à l'heure du tableau : si le robot s'arrête, c'est cette première ligne, calculée à l'ouverture, qui le dit
   if(cle==='etat_robot'){const min=Math.round((Date.now()-new Date(genereLe()||0))/60000);
     S.unshift({titre:'Tableau de bord à jour',etat:min>45?'bad':min>30?'warn':'ok',detail:(min<90?'il y a '+min+' min':'il y a '+Math.round(min/60)+' h')+(min>30?' : le robot ne tourne plus ou son PC est éteint ; les lignes ci-dessous datent de ce moment':' : le robot tourne'),exemples:[]})}
@@ -2802,7 +2802,11 @@ function controleFacture(f){
     // 14/12 (audit) : deux factures reçues à la même minute (4513 : 2026-072 et 2026-073, 220 € chacune) : l'ordre du nom de fichier
     // tranche, sinon les deux étaient « conformes » et « Valider les conformes » payait deux fois
     const avantF=solde?[]:autres.filter(g=>(g.recu||'')<(f.recu||'')||((g.recu||'')===(f.recu||'')&&String(g.fichier)<String(f.fichier))), avant=avantF.map(g=>g.numero||g.fichier);
-    const rq=[];if(!rap)rq.push('pas de rapport');if(prix==null)rq.push('prix pas dans l\'agenda');if(!solde&&prix!=null&&mf!=null&&Math.abs(mf-prix)>=1)rq.push('facturé '+eur(mf)+' au lieu de '+eur(prix));if(avant.length)rq.push('déjà sur la facture '+avant.join(', '));
+    // tour 2 (14/12) : la commande est aussi sur la facture d'une AUTRE équipe : information dans le détail seulement (plusieurs équipes
+    // travaillent légitimement sur une commande), ni écart ni problème ajouté
+    const autresEq=FAC.filter(g=>g!==f&&facSst(g)&&facSst(g)!==nom&&!g.absent&&!g.fournisseur&&cmdsF(g).some(([m])=>m===n)&&!remplacee(g));
+    const rq=[];if(!rap)rq.push('pas de rapport');
+    if(autresEq.length)rq.push('aussi sur la facture de '+[...new Set(autresEq.map(g=>facSst(g)+(g.numero?' n° '+g.numero:'')+((g.montants||{})[n]!=null?' ('+eur(g.montants[n])+')':'')))].join(', '));if(prix==null)rq.push('prix pas dans l\'agenda');if(!solde&&prix!=null&&mf!=null&&Math.abs(mf-prix)>=1)rq.push('facturé '+eur(mf)+' au lieu de '+eur(prix));if(avant.length)rq.push('déjà sur la facture '+avant.join(', '));
     // 02/12 (Oussama ZARAI n° 11, « 3955+3960 3 900 ») : un montant commun à plusieurs commandes se compare à la somme de leurs prix
     const grp=(f.groupes||[]).find(g=>g[0].includes(n));let grpOk=false;
     if(grp){const ps=grp[0].map(m=>nom?prixEq(m,nom):(D.couts||{})[m]);grpOk=ps.every(q=>q!=null)&&Math.abs(ps.reduce((a,b)=>a+b,0)-grp[1])<1;   // gardien : un prix sur chacune
@@ -2838,9 +2842,28 @@ function controleFacture(f){
   // 01/12 (J, fiabilisation) : somme des lignes au-dessus du total, ou commande rattachée par l'adresse ou l'IA seule (ou facture
   // scannée lue par l'IA) : jamais dans le bon à payer automatique
   if(horsL<=-1)pb.push(eur(-horsL)+' de lignes au-dessus du total');
+  // 14/12 (audit) : rattachement douteux, rendu visible en haut du bon à payer (rien n'est décidé à la place de J) : montant d'une commande
+  // au-dessus de son HT Nexxio (3198 : 5 000 pour 864), commande annulée dans Nexxio (4632, 3757, 4473), grosse facture sans commande (314, 315)
+  const ANNUL=new Set((D.annulees||[]).map(a=>String(a.n_nexxio)));
+  const hautes=lignes.filter(l=>l.mf!=null&&((NX[l.n]||{}).sst||{}).ht!=null&&l.mf>NX[l.n].sst.ht*1.02+1);   // tour 2 : 2 % de tolérance (6 150 pour 6 135 n'est pas un rattachement douteux)
+  if(hautes.length)pb.push('rattachement douteux : '+hautes.map(l=>l.n+' facturée '+eur(l.mf)+' pour '+eur(NX[l.n].sst.ht)+' HT dans Nexxio'+(NX[l.n].sst.ht<=0?' (commande pas chiffrée ?)':'')).join(', '));
+  const ann=lignes.filter(l=>ANNUL.has(String(l.n)));if(ann.length)pb.push('commande annulée dans Nexxio : '+ann.map(l=>l.n).join(', '));
+  if(!lignes.length&&!f.erreur&&!f.fournisseur&&f.ht>=5000)pb.push('rattachement douteux : grosse facture ('+eur(f.ht)+') sans aucune commande reconnue');
   const faibles=lignes.filter(l=>surete(l.via,f)).length;if(faibles)pb.push(faibles+' rattachement(s) à vérifier ('+[...new Set(lignes.map(l=>surete(l.via,f)).filter(Boolean))].join(', ')+')');
   const classe=!pb.length?'conforme':pb.some(p=>/déjà facturée|^écart|autre prix|lignes non reconnues|au-dessus du total/.test(p))?'ecart':pb.some(p=>/sans rapport/.test(p))?'rapport':'autre';   // 22/11 : une commande déjà facturée (4938 de Rabah Chafa) est un écart, pas un simple rapport manquant
   return {nom,lignes,ag,ecart,pb,classe}}
+// 14/12 (audit) : contrôle d'ensemble par sous-traitant pour « Santé des données » : total facturé (HT, sans les factures remplacées ni reçues
+// 2 fois) contre le total des prix d'agenda des commandes citées (seulement les factures dont toutes les commandes ont un prix), et nombre de
+// factures à vérifier. Orange au-delà de 10 % ou 1 000 € d'écart, rouge au-delà de 25 % ou 3 000 € (seuils proposés au manager).
+const SEUIL_SANTE={warn:[0.10,1000],bad:[0.25,3000]};
+function santeFactures(){const g={};
+  FAC.forEach(f=>{if(f.absent||f.fournisseur||PAY.get(f.fichier))return;const c=controleFacture(f);if(!c.nom)return;const o=(g[c.nom]=g[c.nom]||{fac:0,ag:0,n:0,nv:0,ex:[]});o.n++;
+    if(c.pb.length)o.nv++;if(c.pb.some(p=>/même facture reçue 2 fois|^remplacée/.test(p))||f.ht==null||f.avoir)return;
+    if(c.lignes.length&&c.lignes.every(l=>l.prix!=null)){o.fac+=f.ht;o.ag+=c.ag;if(Math.abs(f.ht-c.ag)>=1)o.ex.push((f.numero||f.fichier)+' : '+eur(f.ht)+' pour '+eur(c.ag))}});
+  return Object.entries(g).filter(([,o])=>o.n).map(([nom,o])=>{const e=o.fac-o.ag,r=o.ag?Math.abs(e)/o.ag:0,a=Math.abs(e);
+    const etat=(r>SEUIL_SANTE.bad[0]||a>SEUIL_SANTE.bad[1])?'bad':(r>SEUIL_SANTE.warn[0]||a>SEUIL_SANTE.warn[1])?'warn':'ok';
+    return {titre:'Factures de '+nom+' contre l\'agenda',etat,detail:`facturé ${eur(o.fac)} HT contre ${eur(o.ag)} d'agenda sur les commandes citées (écart ${eur(e)}${o.ag?', '+Math.round(r*100)+' %':''}) · ${o.nv} facture(s) à vérifier sur ${o.n} non payée(s)`,exemples:o.ex}})
+    .sort((x,y)=>({bad:0,warn:1,ok:2}[x.etat]-{bad:0,warn:1,ok:2}[y.etat]))}
 const CLASSE={conforme:['ok','Conforme'],ecart:['bad','Écart'],rapport:['warn','Rapport manquant'],autre:['warn','À vérifier']};
 const chipClasse=c=>`<span class="chip ${CLASSE[c][0]}">${CLASSE[c][1]}</span>`;
 let FSEL='';
@@ -2962,7 +2985,13 @@ function bapVue(L,eq,P){
   const S=Object.entries(g).sort((a,b)=>som(vl(b[1]))-som(vl(a[1]))||som(ok(b[1]))-som(ok(a[1]))||som(b[1])-som(a[1]));
   document.getElementById('nbap').textContent=nonP.length?`${e0(som(vl(nonP)))} HT validés · ${ok(nonP).length} conforme(s) à valider · ${ko(nonP).length} à vérifier`:'';
   const txt=(nom,l)=>`RMS BATIMENT - Bon à payer - ${nom} - ${fr(today)}\n\n`+l.map(x=>`Facture n° ${x.f.numero||x.f.fichier}${x.f.date?' du '+fr(x.f.date):''} : ${x.f.ht!=null?eur(x.f.ht):'?'} HT${x.f.ttc!=null&&x.f.ttc!==x.f.ht?' ('+eur(x.f.ttc)+' TTC)':''}`).join('\n')+`\n\nTotal à payer : ${eur(som(l))} HT`+(l.some(x=>x.f.ht==null)?` (sans ${l.filter(x=>x.f.ht==null).length} facture(s) au montant inconnu : le virement est à compléter)`:'')+(l.some(x=>x.f.avoir||x.f.ht<0)?' (avoir(s) déduit(s))':'');
-  document.getElementById('bap-corps').innerHTML=S.length?S.map(([nom,l])=>{const v=vl(l),o=ok(l),k=ko(l);
+  // 14/12 (audit) : « À regarder avant tout paiement » : les factures au rattachement douteux, sur une commande annulée ou en doublon possible,
+  // avec la raison en clair ; ne change ni la classe ni la validation, J décide
+  const RAIS=[[/rattachement douteux/,'rattachement douteux'],[/commande annulée/,'commande annulée'],[/déjà facturée|même facture reçue|déjà reçue avec un autre montant|^remplacée/,'doublon possible']];
+  const dout=nonP.map(x=>({x,r:[...new Set(RAIS.filter(([re])=>x.pb.some(p=>re.test(p))).map(r=>r[1]))]})).filter(o=>o.r.length);
+  const banDout=dout.length?`<div class="s" id="bap-dout" style="margin:0 0 14px;border-left:3px solid var(--rouge,#c0392b);padding-left:10px"><h4 style="margin:0 0 6px"><b>À regarder avant tout paiement</b> <span class="chip bad">${dout.length}</span></h4><div class="b2" style="margin:0 0 6px">Factures dont le rattachement est douteux, sur une commande annulée ou possiblement en doublon : jamais conformes, rien n'est décidé à ta place.</div>
+    ${dout.map(o=>`<div data-f="${esc(o.x.f.fichier)}" style="cursor:pointer;margin:2px 0"><b>${esc(o.x.nom||'Sous-traitant inconnu')}</b> · facture ${esc(o.x.f.numero||o.x.f.fichier)} · ${o.x.f.ht!=null?eur(o.x.f.ht):'?'} HT : ${o.r.map(r=>`<span class="chip warn">${r}</span>`).join(' ')}</div>`).join('')}</div>`:'';
+  document.getElementById('bap-corps').innerHTML=banDout+(S.length?S.map(([nom,l])=>{const v=vl(l),o=ok(l),k=ko(l);
     return `<div class="s" style="margin:0 0 14px"><h4 style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span><b>${esc(nom)}</b></span>
       ${v.length?`<span class="chip ok">Bon à payer validé ${e0(som(v))} (${v.length})</span>`:''}${o.length?`<span class="chip info">Conformes à valider ${e0(som(o))} (${o.length})</span>`:''}${k.length?`<span class="chip warn">À vérifier ${e0(som(k))} (${k.length})</span>`:''}
       ${o.length?`<button class="btn prim" data-bapv="${esc(nom)}" title="Un clic : ces ${o.length} factures conformes deviennent un bon à payer. Rien n'est payé ni envoyé.">Valider les ${o.length} conformes</button>`:''}
@@ -2973,7 +3002,7 @@ function bapVue(L,eq,P){
         <td class="num"><b>${x.f.ht!=null?eur(x.f.ht):'?'}</b></td><td>${chipClasse(x.classe)} ${x.pb.map(p=>`<span class="chip warn">${esc(p)}</span>`).join(' ')}</td>
         <td><input type="checkbox" data-bap="${esc(x.f.fichier)}" ${BAP.get(x.f.fichier)?'checked':''} title="Bon à payer : ta validation pour cette facture (même avec un écart)"></td>
         <td><input type="checkbox" data-pay="${esc(x.f.fichier)}" title="Payé (virement fait)"></td></tr>`).join('')}</tbody></table></div>`)}</div>`}).join('')
-    :`<p class="vide" style="padding:14px">${L.length?'Rien à payer pour ces critères : toutes les factures sont marquées payées.':'Aucune facture de sous-traitant lue pour l\'instant.'}</p>`;
+    :`<p class="vide" style="padding:14px">${L.length?'Rien à payer pour ces critères : toutes les factures sont marquées payées.':'Aucune facture de sous-traitant lue pour l\'instant.'}</p>`);
   const BT={};S.forEach(([nom,l])=>BT[nom]=txt(nom,vl(l)));
   document.querySelectorAll('#bap-corps details[data-bapd]').forEach(d=>d.ontoggle=()=>{d.open?BAPO.add(d.dataset.bapd):BAPO.delete(d.dataset.bapd)});
   document.querySelectorAll('#bap-corps [data-brc]').forEach(b=>b.onclick=e=>{e.stopPropagation();copier(b.parentNode.querySelector('textarea').value,b)});
