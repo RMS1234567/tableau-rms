@@ -1211,7 +1211,7 @@ const PAY=flag('pay:'), BAP=flag('bap:'), VIEUX=flag('vieille:');   // 19/11 (J,
    // 13/11 (J) : facture de sous-traitant payée (bon à payer), clé = nom du fichier de la facture   // env: rapport envoyé au bailleur (12/11)
 // 12/11 (J) : aussi les commentaires (« com: ») et les tentatives d'appel au locataire (« app: »), partagés de la même façon
 // « imp: » (cases d'impression retirées le 02/12) reste partagé : les coches déjà écrites ne sont pas effacées
-const CO_P=['imp:','ok:','fact:','dev:','cles:','env:','com:','app:','pay:','bap:','plan:','ext:','wa:','wam:','wac:','mgr:','mnom:','prop:','suiv:','vue:','diag:','clicpb:','serie:','tel:','dvbc:','ali:','vieille:'], CO_TXT=['dvbc:','ali:','com:','app:','serie:','plan:','ext:','wa:','wam:','wac:','mgr:','mnom:','suiv:','vue:','diag:','clicpb:','tel:'];   // mgr: question au manager (16/11)   // wam: WhatsApp ouvert à la main (15/11 soir)   // wa: WhatsApp RDV (15/11)   // plan: demande de planification (13/11)
+const CO_P=['imp:','ok:','fact:','dev:','cles:','env:','com:','app:','pay:','bap:','plan:','aff:','ext:','wa:','wam:','wac:','mgr:','mnom:','prop:','suiv:','vue:','diag:','clicpb:','serie:','tel:','dvbc:','ali:','vieille:'], CO_TXT=['dvbc:','ali:','com:','app:','serie:','plan:','aff:','ext:','wa:','wam:','wac:','mgr:','mnom:','suiv:','vue:','diag:','clicpb:','tel:'];   // mgr: question au manager (16/11)   // wam: WhatsApp ouvert à la main (15/11 soir)   // wa: WhatsApp RDV (15/11)   // plan: demande de planification (13/11)
 const NOTE={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},
   set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k);localStorage.setItem('ts:'+k,Date.now())}catch(e){}coSave(k)}};
 // 02/12 (J : « lorsqu'on clique sur ouvrir dans WhatsApp ça nous amène au bon numéro du sous-traitant et on a juste à leur
@@ -2297,10 +2297,10 @@ function fiche(n){const o=NX[n];if(!o)return;__fi=n;recentAjout(n);const pl=o.pl
     ${c('Commandée le',fr(s.date||b.jour))}${c('RDV',esc(pl.rdv),'fort')}${c('Rapports',pl.rapports!=null?pl.rapports:'')}
     ${c('Restant à facturer',pl.restant!=null?eur(pl.restant):'','fort')}${c('Facturée le',fr(s.facturee))}${c('Pilote',esc(pl.pilote||x.pilote))}
     ${c('Sous-traitant(s)',s.sst&&Object.keys(s.sst).length?Object.entries(s.sst).map(([k,v])=>esc(k)+' · '+eur(v)).join('<br>'):'')}${c('Délai du BC',fr(b.fin))}${c('Contrôle robot',b.risque?pill(b.risque):'')}</div>
-    ${partZeroBloc(n,s,ht)}${planifBloc(n,pl,s)}${waBloc(n,pl)}${waCreneauBloc(n,pl)}
+    ${partZeroBloc(n,s,ht)}${affecterBloc(n,pl,s)}${planifBloc(n,pl,s)}${waBloc(n,pl)}${waCreneauBloc(n,pl)}
     ${rdvLoc(n,pl)}
     ${(o.ag||[]).length&&!agendaRedit(n,o,pl,s)?`<div class="s ag"><h4>Agenda</h4>${o.ag.sort((a,b)=>a.debut<b.debut?-1:1).map(e=>`<div>${fr(e.debut.slice(0,10))} ${esc(e.debut.slice(11,16))} · <b>${esc(e.equipe)}</b>${e.prix?' · '+eur(e.prix):''}<span class="b2">${esc(e.lieu)}${e.note?' · '+esc(e.note):''}</span></div>`).join('')}</div>`:''}
-    ${accesBloc(n)}${affBloc(n)}${occBloc(n)}${iaRatBloc(n)}${lignesBloc(n)}${propBloc(n)}
+    ${accesBloc(n)}${occBloc(n)}${iaRatBloc(n)}${lignesBloc(n)}${propBloc(n)}
     ${b.motif?`<div class="s note"><h4>Note du robot</h4>${noteRobot(b.motif,b.risque)}</div>`:''}
     ${suivBloc(n)}
     ${b.n_bc&&(['rouge','orange'].includes(b.risque)||/reprendre/i.test(b.statut||'')||(D.actions||{})['dem:'+b.n_bc])?blocBC(b.n_bc):''}
@@ -2308,7 +2308,7 @@ function fiche(n){const o=NX[n];if(!o)return;__fi=n;recentAjout(n);const pl=o.pl
     ${factBloc(n,pl)}
     ${alliadeBloc(n)}
     <div class="s">${b.pdf?pdfA(b.pdf,'Voir le BC (PDF)')+' · ':''}<a href="https://rmsbatiment.app.nexxio.fr/main/item?order_number=${encodeURIComponent(n)}" target="_blank">Ouvrir dans Nexxio</a>${agendaUrl(n,pl,x)?` · <a class="btn" href="${esc(agendaUrl(n,pl,x))}" target="_blank" title="Ouvre Google Agenda avec l'événement rempli comme le bouton de Nexxio : choisir l'agenda du sous-traitant puis Enregistrer">Ajouter à l'agenda</a>`:''}</div>`;
-  lierRdvLoc(n);lierSuiv(n);lierFact(n);lierProp(n);lierAlliade(n);lierPlanif(n);lierWa(n);lierWac(n);lierBlocBC();
+  lierRdvLoc(n);lierSuiv(n);lierFact(n);lierProp(n);lierAlliade(n);lierPlanif(n);lierAffecter(n);lierWa(n);lierWac(n);lierBlocBC();
   const f=document.getElementById('fiche');f.hidden=false;enColonnes();document.getElementById('ffermer').onclick=()=>f.hidden=true;f.onclick=e=>{if(e.target===f)f.hidden=true}}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('fiche').hidden=true});
 // 13/11 (J) : même événement que le lien « Ajoutez le à votre agenda Google » de Nexxio (vu sur 5264) : « RMS BATIMENT - <n° BC> »,
@@ -2485,6 +2485,67 @@ function lierPlanif(n){const go=document.getElementById('pf-go');if(!go)return;c
     if(!confirm(`Planifier la commande ${n} dans Nexxio ?\n\nRDV le ${fr(d)} à ${h} (${ANN[document.getElementById('pf-a').value]})`+(sst?`\nSous-traitant : ${sst}`:'')+(sms?'\nSMS de confirmation envoyé au locataire':'')+(mail?'\nMail de confirmation envoyé au gestionnaire':'')+(c=>c.att.length?'\n\nATTENTION :\n- '+c.att.join('\n- '):'')(controle())))return;
     NOTE.set('plan:'+n,JSON.stringify({d,h,a:document.getElementById('pf-a').value,sst,sms:sms?1:0,mail:mail?1:0,par:WEB?webQui():''}));
     et.innerHTML=planEtat(n);lierAnnul()}}
+/* ---------- bouton « Affecter un sous-traitant » (J le 14/12 : « Oui, sur mon clic », sans RDV, sans SMS ni mail) ----------
+   Le clic écrit « aff:<n° Nexxio> » = {sst, par} dans les coches partagées ; le robot (geste de l'agent Saisie) revérifie tout, affecte le
+   sous-traitant, relit, et écrit le résultat dans D.actions['aff:<n>'] (etat ok / erreur / en cours, message, attention). Un clic = cette commande.
+   Le bouton n'évite que des clics inutiles : il ne remplace aucun contrôle du robot. Liste de choix = les techniciens de Nexxio (noms exacts),
+   triés par activité sur 90 jours, ceux sans commande depuis 90 jours sous un séparateur ; jamais les pilotes. */
+const AFF_TXT='Affecte ce sous-traitant dans Nexxio, sans RDV. Aucun SMS ni mail. Sa part = tout le prix des lignes.';
+const affDem=n=>{try{const v=NOTE.get('aff:'+n);return v?JSON.parse(v):null}catch(e){return null}};
+function affTechs(){const lim=new Date(Date.now()-90*864e5).toISOString().slice(0,10),N={};
+  (D.sst||[]).forEach(y=>{if(String(y.date||y.saisie||'')>=lim)Object.keys(y.sst||{}).forEach(k=>{N[k]=(N[k]||0)+1})});
+  const tous=[...new Set(D.techniciens||[])].filter(x=>!/lakchiri|gestion bureau/i.test(x)), cmp=(a,b)=>a.localeCompare(b,'fr');
+  return {actifs:tous.filter(x=>N[x]).sort((a,b)=>N[b]-N[a]||cmp(a,b)),inactifs:tous.filter(x=>!N[x]).sort(cmp),N}}
+/* « Prise en compte », sans sous-traitant, sans RDV, sans rapport ni facture de sous-traitant citée, pas Alliade modifiée en attente (règle 22),
+   pas F64715 (4029) ; le geste relit tout cela dans Nexxio. Rend '' si le bouton peut s'afficher, sinon la raison (pour les essais). */
+function affRaison(n,pl,s){const st=(pl&&pl.statut)||(s&&s.statut)||'';
+  if(st!=='Prise en compte')return 'statut '+st;
+  if(String(n)==='4029')return 'F64715';
+  if(Object.keys((s&&s.sst)||{}).filter(x=>!/lakchiri|gestion bureau/i.test(x)).length)return 'sous-traitant déjà affecté';
+  if((pl&&(pl.rdv||pl.rdv_iso)))return 'RDV';
+  if(+((pl&&pl.rapports)||0)>0)return 'rapport';
+  if((s&&(s.factures||[]).length)||((typeof FACT_SST!=='undefined'&&FACT_SST[n])||[]).length)return 'facture de sous-traitant citée';
+  const am=(D.alliade_modifs||{})[n];if(am&&am.etat&&am.etat!=='ok'&&am.etat!=='sans_objet')return 'modification Alliade en attente';
+  return ''}
+/* États du résultat « aff:<n> » (geste de l'agent Saisie) : ok ; attention = sous-traitant affecté mais part laissée à 0 € (orange, à corriger dans Nexxio,
+   jamais de nouveau clic) ; en cours ; erreur. Une erreur APRÈS l'écriture (« à vérifier dans Nexxio ») ne propose pas « Réessayer » ; « rien affecté »
+   (refus avant Valider) : réessai possible. Les refus (BC rouge, pilote, deux techniciens du même nom, déjà un sous-traitant, RDV posé, hors « Prise
+   en compte », journal des BC suspect : le clic attend) sont affichés tels quels, avec le texte du robot. */
+/* Champ « ecrit » du résultat (geste de l'agent Saisie) : false = rien n'a pu être écrit, réessai possible ; true = « Valider » ou « Enregistrer » a été
+   cliqué ; null = inconnu, traité comme true. « Réessayer » seulement si ecrit vaut exactement false. Champ absent = comme true (décision de l'agent Saisie :
+   le texte du message ne sert plus à décider). */
+const affEcrit=a=>!!a&&a.etat==='erreur'&&a.ecrit!==false;
+const affApres=a=>!!a&&!(a.etat==='erreur'&&a.ecrit===false);   // se ferme au doute (manager, 14/12) : tout résultat présent qui n'est pas exactement erreur + ecrit false = à vérifier, sans bouton
+const affEnAttente=n=>{const d=affDem(n),a=(D.actions||{})['aff:'+n],ts=+(()=>{try{return localStorage.getItem('ts:aff:'+n)}catch(e){return 0}})()||0;return !!d&&!(a&&a.ts>=ts)};
+function affEtat(n){const d=affDem(n),a=(D.actions||{})['aff:'+n],ts=+(()=>{try{return localStorage.getItem('ts:aff:'+n)}catch(e){return 0}})()||0;
+  const res=a&&(!d||a.ts>=ts)?a:null;
+  if(d&&!res)return `<span class="chip info">Demande envoyée</span> ${esc(d.sst||'')} <span class="tag">le robot affecte à son prochain passage (1 à 2 min) ; si le journal des BC est suspect, le clic attend</span>`;
+  if(!res)return '';
+  const q=res.quand?`<span class="b2">le ${fr(String(res.quand).slice(0,10))} à ${esc(String(res.quand).slice(11,16))}</span>`:'';
+  if(res.etat==='en cours'){const t=Date.parse(res.quand||'')||+res.ts||0;   // heure du résultat d'abord (le clic a pu attendre, journal suspect), heure du clic à défaut
+    if(t&&Date.now()-t>30*60000)return '<span class="chip warn">En cours depuis plus de 30 min</span> <span class="tag">vérifier dans Nexxio avant de recliquer</span>';
+    return '<span class="chip info">En cours</span> <span class="tag">le robot affecte ; si cela reste ainsi plus de 30 min : vérifier dans Nexxio avant de recliquer</span>'}
+  if(res.etat==='attention')return `<span class="chip warn">À corriger dans Nexxio</span> ${esc(res.message||'')}<span class="b2">Le sous-traitant est affecté, mais sa part est restée à 0 € : à corriger dans Nexxio (pas de nouveau clic).</span>${q}`;
+  if(res.etat==='ok')return `<span class="chip ok">Fait par le robot</span> <span title="${esc(res.message)}">${esc(res.message||'')}</span>${q}`;
+  if(affApres(res))return `<span class="chip warn">À vérifier dans Nexxio</span> ${esc(res.message||'')}<span class="b2">Une partie du geste a pu être enregistrée : vérifie dans Nexxio avant tout autre essai (pas de nouveau clic).</span>${q}`;
+  return `<span class="chip bad">Non fait</span> ${esc(res.message||'')}`+(res.faire?`<span class="b2"><b>À faire :</b> ${esc(res.faire)}</span>`:'')+q}
+function affecterBloc(n,pl,s){const a=(D.actions||{})['aff:'+n];
+  if(affRaison(n,pl,s)||affApres(a)||affEnAttente(n)||(a&&a.etat==='en cours')){return (a||affDem(n))?`<div class="s planif"><h4>Affecter un sous-traitant</h4><div id="af-etat">${affEtat(n)}</div></div>`:''}
+  const T=affTechs();if(!T.actifs.length&&!T.inactifs.length)return '';
+  const opt=x=>`<option value="${esc(x)}">${esc(x)}${T.N[x]?' ('+T.N[x]+')':''}</option>`;
+  return `<div class="s planif"><h4>Affecter un sous-traitant</h4>
+    <div class="pf"><label>Sous-traitant<select id="af-s"><option value="">Choisir…</option>${T.actifs.map(opt).join('')}${T.inactifs.length?`<optgroup label="sans commande depuis 90 jours">${T.inactifs.map(opt).join('')}</optgroup>`:''}</select></label>
+      <button class="btn prim" id="af-go">${a&&a.etat==='erreur'?'Réessayer':'Affecter'}</button></div>
+    <span class="b2">${esc(AFF_TXT)}</span><div id="af-etat" style="margin-top:8px">${affEtat(n)}</div></div>`}
+function lierAffecter(n){const go=document.getElementById('af-go');if(!go)return;const et=document.getElementById('af-etat');
+  go.onclick=async()=>{const sst=document.getElementById('af-s').value.trim();
+    if(!sst){et.innerHTML='<span class="chip warn">Choisir un sous-traitant dans la liste.</span>';return}
+    const part=await coEtat().catch(()=>'off');
+    if(part!=='on'){et.innerHTML='<span class="chip bad">Demande non envoyée</span> Le partage des coches n\'est pas actif sur ce PC : le robot ne verrait pas la demande.';return}
+    if(!confirm(`Affecter ${sst} à la commande ${n} dans Nexxio ?\n\nSans RDV, sans SMS ni mail. Sa part = tout le prix des lignes.`))return;
+    NOTE.set('aff:'+n,JSON.stringify({sst,par:WEB?webQui():''}));
+    go.disabled=true;      // un seul clic tant que la demande est en attente
+    et.innerHTML=affEtat(n)}}
 /* ---------- bouton « Envoyer le RDV par WhatsApp » (15/11, J : « Tout sur clic », « Oui, ce bouton ») ----------
    Commande planifiée dans Nexxio, RDV à venir, locataire en place avec un portable sur le BC. Le clic écrit « wa:<n> »
    ({q, tel, par}) dans les coches partagées ; le robot envoie le message modèle « rdv_planifie » validé par Meta, avec
@@ -3396,8 +3457,8 @@ function vie(){const el=document.getElementById('vie');if(!el)return;
 // 23/11 (J : « accusé de réception des clics ») : chaque clic d'action (Planifier, Valider Extranet, WhatsApp, message au manager) reste « en attente du robot »
 // tant que le résultat (actions_tableau.json, D.actions) n'est pas plus récent que le clic ; rouge au-delà de 30 min
 function clicsAttente(){const el=document.getElementById('clics');if(!el)return;if(!FB){el.innerHTML='';el.className='vie';return}
-  const now=Date.now(),A=D.actions||{},NOMS={plan:'Planifier',ext:'Valider Extranet',wa:'WhatsApp',dem:'Message au manager',conf:'Confirmation'},L=[];
-  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),m=/^(plan|ext|wa|mgr:bc|mgr:conf):(.+)$/.exec(k);if(!m)continue;
+  const now=Date.now(),A=D.actions||{},NOMS={plan:'Planifier',aff:'Affecter',ext:'Valider Extranet',wa:'WhatsApp',dem:'Message au manager',conf:'Confirmation'},L=[];
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),m=/^(plan|aff|ext|wa|mgr:bc|mgr:conf):(.+)$/.exec(k);if(!m)continue;
     const v=localStorage.getItem(k),ts=+localStorage.getItem('ts:'+k)||0;if(!v||v==='0'||!ts||now-ts>3*864e5)continue;
     const t=m[1]==='mgr:bc'?'dem':m[1]==='mgr:conf'?'conf':m[1],a=A[(t==='conf'?'dem':t)+':'+m[2]],at=a?(t==='conf'?+a.conf_ts||0:(+a.ts||(a.quand?new Date(a.quand).getTime():0))):0;
     if(a&&at>=ts)continue;L.push({t,n:m[2],min:Math.round((now-ts)/60000)})}}catch(e){}
@@ -3427,8 +3488,6 @@ const propTs=n=>+(()=>{try{return localStorage.getItem('ts:prop:'+n)}catch(e){re
 function iaRatBloc(n){const x=(D.ia_rattrapage||{})[n];if(!x)return '';const ko=x.etat==='écarts',dt=String(x.quand||'').slice(8,10)+'/'+String(x.quand||'').slice(5,7);
   return `<div class="s" id="iarat"><h4>Contrôle IA de rattrapage</h4><div><span class="chip ${ko||x.etat==='doute'?'warn':x.etat==='conforme'||x.etat==='expliqué'?'ok':''}">${esc({'écarts':'Écarts','doute':'Doute','à refaire':'Sans réponse','conforme':'Conforme','expliqué':'Conforme'}[x.etat]||'Non contrôlé')}</span> ${esc([...(x.ecarts||[]),x.detail].filter(Boolean).join(' ; '))} <small>(lu le ${esc(dt)}, affichage seulement)</small></div>${ko||x.etat==='doute'?'<div class="b2">À faire : comparer le BC et la commande, puis corriger dans Nexxio ou demander la correction au manager (« Expliquer au manager »).</div>':''}</div>`}
 // 14/12 : résultat d'un clic « affecter un sous-traitant » (affecter_sst.py) ; part laissée à 0 € = orange
-function affBloc(n){const a=(D.actions||{})['aff:'+n];if(!a)return '';const c={ok:['ok','Fait'],attention:['warn','À corriger'],'en cours':['info','En cours']}[a.etat]||['bad','Non fait'];
-  return `<div class="s" id="affb"><h4>Affectation du sous-traitant</h4><div><span class="chip ${c[0]}">${c[1]}</span> ${esc(a.message||'')}${a.quand?`<span class="b2">le ${fr(String(a.quand).slice(0,10))} à ${esc(String(a.quand).slice(11,16))}</span>`:''}</div></div>`}
 function occBloc(n){const o=(D.occupants||{})[n],m=(D.montants_bc||{})[n];return (m?`<div class="s" id="mtbc"><h4>Montant du BC</h4><div><span class="chip warn">À vérifier</span> ${esc(m)}</div></div>`:'')+(o?`<div class="s" id="occb"><h4>Occupant</h4><div><span class="chip warn">À vérifier</span> ${esc(o.detail)}</div></div>`:'')}   // 14/12 : commande saisie à la main
 function lignesBloc(n){const a=(D.actions||{})['lignes:'+n];return a?`<div class="s" id="lignesb"><h4>Lignes du BC (ton accord)</h4><div><span class="chip ${a.etat==='fait'?'ok':'bad'}">${esc(a.etat||'')}</span> ${esc(a.message||'')}</div></div>`:''}   // 14/12 (5409) : lignes_bc.py
 function accesBloc(n){const a=(D.acces||{})[n];if(!a||a.faite||!a.bc)return '';   // 01/12 : accès du BC à côté de ce que montre Nexxio au technicien
