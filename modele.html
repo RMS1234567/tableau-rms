@@ -2506,6 +2506,12 @@ function affRaison(n,pl,s){const st=(pl&&pl.statut)||(s&&s.statut)||'';
   if(+((pl&&pl.rapports)||0)>0)return 'rapport';
   if((s&&(s.factures||[]).length)||((typeof FACT_SST!=='undefined'&&FACT_SST[n])||[]).length)return 'facture de sous-traitant citée';
   const am=(D.alliade_modifs||{})[n];if(am&&am.etat&&am.etat!=='ok'&&am.etat!=='sans_objet')return 'modification Alliade en attente';
+  // manager, 14/12 : pas de bouton là où le robot refusera (J cliquerait pour rien). Même garde que affecter_sst.refus_avant : BC rouge (dernière ligne du
+  // journal qui a une couleur), commande dans « À suivre », commande déjà facturée dans Nexxio. Statut autre que « Prise en compte » (devis, facturée...)
+  // est déjà écarté plus haut ; la liste des sous-traitants ne contient jamais un pilote.
+  const lj=(typeof L!=='undefined'?L:[]).filter(l=>l.n_nexxio===n&&l.risque);if(lj.length&&lj[lj.length-1].risque==='rouge')return 'BC rouge';
+  if(typeof suivLire==='function'&&suivLire(n))return 'dans « À suivre »';
+  if((D.fnx||[]).some(f=>f.n_nexxio===n))return 'déjà facturée dans Nexxio';
   return ''}
 /* États du résultat « aff:<n> » (geste de l'agent Saisie) : ok ; attention = sous-traitant affecté mais part laissée à 0 € (orange, à corriger dans Nexxio,
    jamais de nouveau clic) ; en cours ; erreur. Une erreur APRÈS l'écriture (« à vérifier dans Nexxio ») ne propose pas « Réessayer » ; « rien affecté »
