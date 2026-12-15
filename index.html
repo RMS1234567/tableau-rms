@@ -27,16 +27,11 @@ async function charger(){m.innerHTML='Chargement du tableau…<div class="sk"><i
   for(let i=0;i<4;i++){   // le robot écrit les morceaux puis meta : on attend que tous les morceaux soient de la même version
     meta=(await getDoc(doc(db,'tableau','meta'))).data();
     if(!meta)throw new Error('le robot n\'a encore rien envoyé');
-    if(!meta.v||!Number.isSafeInteger(meta.parts)||meta.parts<1)throw new Error('Version du tableau incomplète.');
     parts=await Promise.all([...Array(meta.parts)].map((_,k)=>getDoc(doc(db,'tableau','part'+k)).then(s=>s.data())));
-    if(parts.every(p=>p&&p.v===meta.v&&typeof p.z==='string'&&p.z))break;
-    if(i===3)throw new Error('Mise à jour du tableau en cours. Rechargez la page dans quelques secondes.');
-    await pause(3000)}
+    if(parts.every(p=>p&&p.v===meta.v))break;await pause(3000)}
   const bin=Uint8Array.from(atob(parts.map(p=>p.z).join('')),c=>c.charCodeAt(0));
   const [dat,mod]=await Promise.all([new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text(),
-    fetch('modele.html',{cache:'no-store'}).then(r=>{
-      if(!r.ok)throw new Error('Modèle du tableau indisponible (HTTP '+r.status+'). Rechargez la page.');
-      return r.text()})]);
+    fetch('modele.html',{cache:'no-store'}).then(r=>r.text())]);
   const ref=doc(db,'partage','coches');
   window.__fb={v:meta.v,qui:()=>(auth.currentUser||{}).email||'',sortir:()=>signOut(auth).then(()=>location.reload()),
     ecrire:c=>setDoc(ref,{c},{merge:true}),
@@ -48,9 +43,8 @@ async function charger(){m.innerHTML='Chargement du tableau…<div class="sk"><i
       const m=(await getDoc(doc(db,'pdf',k))).data();if(!m)throw new Error('absent');
       const z=(await Promise.all([...Array(m.n)].map((_,i)=>getDoc(doc(db,'pdf',k+'-'+i)).then(s=>(s.data()||{}).z||'')))).join('');
       return new Blob([Uint8Array.from(atob(z),c=>c.charCodeAt(0))],{type:'application/pdf'})}};
-  if(!mod.includes('/*DATA*/null')||!mod.includes('/*WEB*/null'))throw new Error('Modèle incomplet. Rechargez la page.');
-  const html=mod.replace('/*DATA*/null',()=>dat.split('</').join('<\\/')).replace('/*WEB*/null',()=>'{"fb":true}');
   fait=true;
+  const html=mod.replace('/*DATA*/null',()=>dat.split('</').join('<\\/')).replace('/*WEB*/null',()=>'{"fb":true}');
   document.open();document.write(html);document.close()}
 onAuthStateChanged(auth,u=>{if(fait)return;
   if(!u){m.textContent='Connexion avec votre compte RMS BATIMENT.';f.hidden=false;return}
