@@ -1204,14 +1204,16 @@ const store={get:(k,d)=>{try{const v=sessionStorage.getItem(k);return v==null?d:
 const st=Object.assign({p:'mois',b:'',r:'',q:'',k:'jour',asc:false,kpi:''},store.get('st',{}));let tout=false;const MAXL=30;
 // 12/11 (J) : chaque coche garde son heure (« ts: ») pour être partagée entre les PC (voir « coches partagées » plus bas)
 const flag=p=>({get:k=>{try{return localStorage.getItem(p+k)==='1'}catch(e){return false}},set:(k,v)=>{try{v?localStorage.setItem(p+k,'1'):localStorage.removeItem(p+k);localStorage.setItem('ts:'+p+k,Date.now())}catch(e){}coSave(p+k)}});
-const OK=flag('ok:'), FACT=flag('fact:'), DEV=flag('dev:'), CLES=flag('cles:'), ENV=flag('env:');
+const OK=flag('ok:'), FACT=flag('fact:'), ANNUL=flag('annul:'), DEV=flag('dev:'), CLES=flag('cles:'), ENV=flag('env:');
+// audit d'Astra, 15/12 : « Facturé » (coche fact:, anciennes coches gardées) et « Non, annulée » (coche annul:, nouvelle) sont deux déclarations du bureau ; toutes deux sortent la commande des listes de FACTURATION, aucune ne touche à la carte de fin de travaux (statut dans Nexxio).
+const SORTI=n=>!!(FACT.get(n)||ANNUL.get(n));
 const RELB=(D.relances||[]).map(r=>Object.assign({id:'relb:'+(r.jour||'')+'|'+(r.n_bc||'')+'|'+(r.heure||'')},r));   // 17/11 : relances des bailleurs, case « traité » = ENV
 const PROP=flag('prop:'), PROPS=D.propositions||{};   // 17/11 : « Appliquer » une correction proposée par le robot : coche partagée prop:<n°>, l'heure du clic doit dépasser cree_ms
 const PAY=flag('pay:'), BAP=flag('bap:'), VIEUX=flag('vieille:');   // 19/11 (J, bon à payer validé d'un clic) : clé = nom du fichier de la facture, rien ne part et rien n'est payé d'ici
    // 13/11 (J) : facture de sous-traitant payée (bon à payer), clé = nom du fichier de la facture   // env: rapport envoyé au bailleur (12/11)
 // 12/11 (J) : aussi les commentaires (« com: ») et les tentatives d'appel au locataire (« app: »), partagés de la même façon
 // « imp: » (cases d'impression retirées le 02/12) reste partagé : les coches déjà écrites ne sont pas effacées
-const CO_P=['imp:','ok:','fact:','dev:','cles:','env:','com:','app:','pay:','bap:','plan:','aff:','part:','dfin:','lig:','ret:','ext:','wa:','wam:','wac:','mgr:','mnom:','prop:','suiv:','vue:','diag:','clicpb:','serie:','tel:','dvbc:','ali:','vieille:'], CO_TXT=['dvbc:','ali:','com:','app:','serie:','plan:','aff:','part:','dfin:','lig:','ret:','ext:','wa:','wam:','wac:','mgr:','mnom:','suiv:','vue:','diag:','clicpb:','tel:'];   // mgr: question au manager (16/11)   // wam: WhatsApp ouvert à la main (15/11 soir)   // wa: WhatsApp RDV (15/11)   // plan: demande de planification (13/11)
+const CO_P=['imp:','ok:','fact:','annul:','dev:','cles:','env:','com:','app:','pay:','bap:','plan:','aff:','part:','dfin:','lig:','ret:','ext:','wa:','wam:','wac:','mgr:','mnom:','prop:','suiv:','vue:','diag:','clicpb:','serie:','tel:','dvbc:','ali:','vieille:'], CO_TXT=['dvbc:','ali:','com:','app:','serie:','plan:','aff:','part:','dfin:','lig:','ret:','ext:','wa:','wam:','wac:','mgr:','mnom:','suiv:','vue:','diag:','clicpb:','tel:'];   // mgr: question au manager (16/11)   // wam: WhatsApp ouvert à la main (15/11 soir)   // wa: WhatsApp RDV (15/11)   // plan: demande de planification (13/11)
 const NOTE={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},
   set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k);localStorage.setItem('ts:'+k,Date.now())}catch(e){}coSave(k)}};
 // 02/12 (J : « lorsqu'on clique sur ouvrir dans WhatsApp ça nous amène au bon numéro du sous-traitant et on a juste à leur
@@ -1458,7 +1460,7 @@ function heros(aR,aO,j,m){
   const vr=j.filter(VRAI), enCr=vr.filter(ENCREA), aJ=vr.filter(l=>(REPR(l)||l.etat==='Accord de J attendu')&&!FAIT(l)), pris=vr.filter(l=>!enCr.includes(l)&&!aJ.includes(l)&&!AUVERT(l));
   const sans=L.filter(l=>l.jour===today&&SANSSAISIE(l)), NOMSANS={'Pas pour RMS':'pas pour RMS','Annulé':'annulé','Doublon évité':'doublon','Complément':'complément'}, cs={};sans.forEach(l=>{const k=NOMSANS[l.etat]||'classé à la main';cs[k]=(cs[k]||0)+1});
   const sansTxt=sans.length?'<br><span class="tag">+ '+sans.length+' classé'+(sans.length>1?'s':'')+' sans saisie : '+Object.entries(cs).map(([k,v])=>v+' '+k).join(', ')+'</span>':'';
-  const fact=(D.planning||[]).filter(x=>x.rapports>0&&(x.restant||0)>0&&!FACT.get(x.n_nexxio));
+  const fact=(D.planning||[]).filter(x=>x.rapports>0&&(x.restant||0)>0&&!SORTI(x.n_nexxio));
   const dem=demandesATraiter().length;
   const C=2*Math.PI*52, h=new Date().getHours();
   document.getElementById('bonjour').textContent=h<12?'Bonjour':h<18?'Bon après-midi':'Bonsoir';
@@ -1506,7 +1508,7 @@ function rendre(){
     return (x<y?-1:x>y?1:0)*(st.asc?1:-1)||((b.n_nexxio||'')>(a.n_nexxio||'')?1:-1)});
   const vus=tout?r:r.slice(0,MAXL);
   document.getElementById('tb').innerHTML=vus.length?vus.map(l=>{const alerte=l.risque==='rouge'||l.risque==='orange';
-    const nx=l.nx?`<b>${l.nx.rapports&&l.nx.restant>0&&!FACT.get(l.n_nexxio)?'Rapport reçu : à facturer':esc(l.nx.statut)}</b>${l.nx.rdv?' · RDV '+esc(l.nx.rdv):''}`:'';
+    const nx=l.nx?`<b>${l.nx.rapports&&l.nx.restant>0&&!SORTI(l.n_nexxio)?'Rapport reçu : à facturer':esc(l.nx.statut)}</b>${l.nx.rdv?' · RDV '+esc(l.nx.rdv):''}`:'';
     return `<tr class="${FAIT(l)&&alerte?'traite':''}">
     <td class="nw">${jm(l.jour)}<span class="b2">${esc(l.heure)}</span></td>
     <td>${pill(l.risque)}${l.statut&&l.statut!=='Classé'?`<span class="b2">${esc(l.statut)}</span>`:''}${alerte?(AUTO(l)?`<span class="chip ok" title="Mis à jour tout seul depuis Nexxio">${esc(AUTO(l))}</span>`:`<label class="ok-box"><input type="checkbox" data-ok="${esc(l.n_bc)}" ${FAIT(l)?'checked':''}> traité</label>`):''}</td>
@@ -1675,7 +1677,7 @@ function planning(){
   const chipAv=n=>{const a=AVF[n];if(a&&a.anc)return `<span class="b2"><span class="chip" title="Avoir de plus d’un an : affaire sans doute close, plus signalé à refacturer">Avoir du ${fr(a.av.date)} · ancien</span></span>`;return a?`<span class="b2"><span class="chip warn" title="${esc(a.f.map(z=>(z.type==='avoir'?'Avoir ':'Facture ')+z.numero+' du '+fr(z.date)+' : '+eur(z.ht)).join('\n'))}">Avoir du ${fr(a.av.date)} : à refacturer ?</span> <button class="btn" data-annule="${esc(n)}" title="Facture annulée, on ne refacture pas : la commande sort de la liste (coche partagée)">Non, annulée</button></span>`:''};
   const FF={toutes:['Toutes',()=>true],pretes:['Facture SST reçue',x=>fsst(x.n_nexxio).length>0],sans:['Sans facture SST',x=>!fsst(x.n_nexxio).length],avoir:['Avoir édité',x=>!!AVF[x.n_nexxio]]};
   let ff=store.get('ffact','toutes');if(!FF[ff])ff='toutes';
-  document.getElementById('ffact').innerHTML=Object.entries(FF).map(([k,[t,f]])=>`<button class="${k===ff?'on':''}" data-ff="${k}">${t} <b>${tousFact.filter(x=>!FACT.get(x.n_nexxio)).filter(f).length}</b></button>`).join('');
+  document.getElementById('ffact').innerHTML=Object.entries(FF).map(([k,[t,f]])=>`<button class="${k===ff?'on':''}" data-ff="${k}">${t} <b>${tousFact.filter(x=>!SORTI(x.n_nexxio)).filter(f).length}</b></button>`).join('');
   document.querySelectorAll('#ffact [data-ff]').forEach(b=>b.onclick=()=>{store.set('ffact',b.dataset.ff);planning()});
   // 15/11 (rétrospective) : comparé au montant HT de la commande, pas au restant (commande déjà facturée en partie = fausse alerte)
   // 15/11 (chantier « Préparation de la facturation client ») : facture du sous-traitant plus chère que ce qui reste à
@@ -1685,14 +1687,14 @@ function planning(){
   // 15/11 : récap par client (bailleur) de ce qui est prêt à facturer ; un clic sur un client ne montre que ses commandes
   const cleCli=x=>{const b=String(x.client||x.bailleur||'').toUpperCase();return (CLI[b]||b).replace(/[^A-Z]/g,'')||'?'};
   let fcli=store.get('fcli','');
-  {const G={};tousFact.filter(x=>!FACT.get(x.n_nexxio)).forEach(x=>{const k=cleCli(x),g=G[k]=G[k]||{k,x,n:0,ht:0,pr:0,prHt:0,perte:0,r0:'9'};
+  {const G={};tousFact.filter(x=>!SORTI(x.n_nexxio)).forEach(x=>{const k=cleCli(x),g=G[k]=G[k]||{k,x,n:0,ht:0,pr:0,prHt:0,perte:0,r0:'9'};
       g.n++;g.ht+=+x.restant||0;if(fsst(x.n_nexxio).length){g.pr++;g.prHt+=+x.restant||0;if(mSst(x.n_nexxio)>(+(x.ht!=null?x.ht:x.restant)||0)+1)g.perte++}
       const r=rapDe(x.n_nexxio);if(r&&r<g.r0)g.r0=r});
     const lg=Object.values(G).sort((a,b)=>b.ht-a.ht);if(fcli&&!G[fcli])fcli='';
     document.getElementById('fcli').innerHTML=lg.length>1?`<table><thead><tr><th>Client</th><th class="num">Commandes</th><th class="num">À facturer HT</th><th class="num" title="Rapport reçu et facture du sous-traitant reçue : tout est là pour facturer">Prêtes (facture SST reçue)</th><th>Plus vieux rapport</th></tr></thead><tbody>${lg.map(g=>{const j=g.r0<'9'?Math.round((new Date(today)-new Date(g.r0))/864e5):null;
       return `<tr data-fcli="${esc(g.k)}" style="cursor:pointer${fcli===g.k?';background:var(--soft)':''}" title="Ne montrer que ce client (cliquer à nouveau pour tout voir)"><td>${cli(g.x)}${fcli===g.k?' <span class="chip info">filtre</span>':''}</td><td class="num">${g.n}</td><td class="num"><b>${e0(g.ht)}</b></td><td class="num">${g.pr} · ${e0(g.prHt)}${g.perte?` <span class="chip bad" title="Facture du sous-traitant plus chère que le montant HT de la commande">${g.perte} à perte ?</span>`:''}</td><td class="nw">${j!=null?`${fr(g.r0)} <span class="chip ${j>30?'bad':j>10?'warn':''}">${j} j</span>`:''}</td></tr>`}).join('')}</tbody></table>`:'';
     document.querySelectorAll('#fcli [data-fcli]').forEach(t=>t.onclick=()=>{store.set('fcli',fcli===t.dataset.fcli?'':t.dataset.fcli);planning()})}
-  const fact=tousFact.filter(x=>cherche(x)&&(!fcli||cleCli(x)===fcli)&&(voir||!FACT.get(x.n_nexxio))&&FF[ff][1](x)).sort((a,b)=>FACT.get(a.n_nexxio)-FACT.get(b.n_nexxio)||((rapDe(a.n_nexxio)||'9')<(rapDe(b.n_nexxio)||'9')?-1:1)||(b.restant||0)-(a.restant||0));
+  const fact=tousFact.filter(x=>cherche(x)&&(!fcli||cleCli(x)===fcli)&&(voir||!SORTI(x.n_nexxio))&&FF[ff][1](x)).sort((a,b)=>FACT.get(a.n_nexxio)-FACT.get(b.n_nexxio)||((rapDe(a.n_nexxio)||'9')<(rapDe(b.n_nexxio)||'9')?-1:1)||(b.restant||0)-(a.restant||0));
   // J le 12/11 : « beaucoup trop de commandes » (262, dont 150 de plus d'un an jamais avancées dans Nexxio). À planifier :
   // commandes de moins de 3 mois, sans rapport reçu ni RDV dans l'agenda d'une équipe ; les plus vieilles restent dans « Qui dorment »
   const dcmd=x=>DCMD[x.n_nexxio]||(L.find(l=>l.n_nexxio===x.n_nexxio)||{}).jour||'';
@@ -1704,7 +1706,7 @@ function planning(){
   const venir=P.filter(x=>x.rdv_iso&&x.rdv_iso.slice(0,10)>=today).sort((a,b)=>a.rdv_iso<b.rdv_iso?-1:1);
   const dsuivi=D.suivi_genere?new Date(D.suivi_genere):null, age=dsuivi?Math.round((new Date()-dsuivi)/60000):null;
   document.getElementById('psuivi').textContent=dsuivi?`Lu dans Nexxio le ${dsuivi.toLocaleDateString('fr-FR')} à ${dsuivi.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}, relu toutes les 5 minutes, 24 h sur 24. Ce qui avance dans Nexxio (ou un RDV posé dans l\'agenda d\'une équipe) se met à jour ici tout seul.`+(age>60?' Attention : dernière lecture il y a plus d\'une heure.':''):'Suivi Nexxio pas encore lu par le robot.';
-  const aF=tousFact.filter(x=>!FACT.get(x.n_nexxio));
+  const aF=tousFact.filter(x=>!SORTI(x.n_nexxio));
   const tuile=(v,t,s,c)=>`<div class="kpi" style="cursor:default;--c:${c}"><span class="l">${t}</span><b>${v}</b><small>${s}</small></div>`;
   const cours=P.filter(x=>x.statut==='En cours').sort((a,b)=>(a.rdv_iso||'')<(b.rdv_iso||'')?-1:1);
   const dort=dormantes(P);
@@ -1756,7 +1758,7 @@ function planning(){
   document.getElementById('lvoirfact').hidden=pv!=='fact';
   const nb=document.getElementById('nb-pla');nb.hidden=!aF.length;nb.textContent=aF.length;nb.style.background='var(--vert)';
   document.getElementById('nfact').textContent=aF.length?aF.length+' commande(s) · '+e0(aF.reduce((s,x)=>s+(x.restant||0),0))+' HT':'';
-  document.getElementById('tfact').innerHTML=fact.length?fact.map(x=>`<tr class="${FACT.get(x.n_nexxio)?'traite':''}"><td><b>${esc(x.n_nexxio)}</b></td><td class="nw">${esc(x.n_bc)}</td><td>${cli(x)}</td><td>${esc(x.commune)}</td><td>${esc(x.statut)}${chipSst(x.n_nexxio,x.ht!=null?x.ht:x.restant)}${chipAv(x.n_nexxio)}</td><td class="num">${x.rapports}</td><td class="nw">${(r=>r?`${fr(r)}<span class="b2"><span class="chip ${(new Date(today)-new Date(r))/864e5>30?'bad':(new Date(today)-new Date(r))/864e5>10?'warn':''}">${Math.round((new Date(today)-new Date(r))/864e5)} j</span></span>`:'')(rapDe(x.n_nexxio))}</td><td class="num"><b>${eur(x.restant)}</b></td><td>${pdfA(x.pdf)}</td><td><input type="checkbox" data-fact="${esc(x.n_nexxio)}" ${FACT.get(x.n_nexxio)?'checked':''} title="Marquer facturé (mémorisé sur ce PC)"></td></tr>`).join(''):'<tr><td colspan="10" class="vide">Aucun rapport en attente de facturation.</td></tr>';
+  document.getElementById('tfact').innerHTML=fact.length?fact.map(x=>`<tr class="${SORTI(x.n_nexxio)?'traite':''}"><td><b>${esc(x.n_nexxio)}</b></td><td class="nw">${esc(x.n_bc)}</td><td>${cli(x)}</td><td>${esc(x.commune)}</td><td>${esc(x.statut)}${chipSst(x.n_nexxio,x.ht!=null?x.ht:x.restant)}${chipAv(x.n_nexxio)}</td><td class="num">${x.rapports}</td><td class="nw">${(r=>r?`${fr(r)}<span class="b2"><span class="chip ${(new Date(today)-new Date(r))/864e5>30?'bad':(new Date(today)-new Date(r))/864e5>10?'warn':''}">${Math.round((new Date(today)-new Date(r))/864e5)} j</span></span>`:'')(rapDe(x.n_nexxio))}</td><td class="num"><b>${eur(x.restant)}</b></td><td>${pdfA(x.pdf)}</td><td><input type="checkbox" data-fact="${esc(x.n_nexxio)}" ${FACT.get(x.n_nexxio)?'checked':''} title="Marquer facturé (mémorisé sur ce PC)"></td></tr>`).join(''):'<tr><td colspan="10" class="vide">Aucun rapport en attente de facturation.</td></tr>';
   const ligneRdv=x=>`<tr><td class="nw">${x.rdv_iso&&x.rdv_iso.slice(0,10)===today?'<span class="chip info">Aujourd\'hui</span> '+esc(x.rdv_iso.slice(11)):esc(x.rdv)}</td><td><b>${esc(x.n_nexxio)}</b></td><td class="nw">${esc(x.n_bc)}</td><td>${cli(x)}</td><td>${esc(x.commune)}</td><td>${esc(x.statut)}</td><td>${esc((x.pilote||'').split(' ')[0])}${x.sst?`<span class="b2">◉ ${esc(x.sst)}</span>`:''}</td><td class="num">${eur(x.ht)}</td><td>${pdfA(x.pdf)}</td></tr>`;
   // 12/11 : filtres d'appel (J part en appeler une série : d'abord ceux jamais appelés, puis ceux à rappeler)
   const occupe=x=>{const g=LOGS[x.n_nexxio];return g&&!g.vacant&&g.nom};
@@ -1847,7 +1849,7 @@ function planning(){
   equipeVue();extranetVue();lmhVue();
   document.querySelectorAll('#p-planning td.motif').forEach(td=>td.onclick=()=>td.classList.toggle('open'));
   document.querySelectorAll('input[data-fact]').forEach(c=>c.onchange=()=>{const k=c.dataset.fact,v=c.checked;FACT.set(k,v);setTimeout(planning,200);toast(v?'Marquée facturée':'Décochée',()=>{FACT.set(k,!v);setTimeout(planning,200)})});
-  document.querySelectorAll('button[data-annule]').forEach(b=>b.onclick=e=>{e.stopPropagation();FACT.set(b.dataset.annule,true);setTimeout(planning,200)});
+  document.querySelectorAll('button[data-annule]').forEach(b=>b.onclick=e=>{e.stopPropagation();ANNUL.set(b.dataset.annule,true);setTimeout(planning,200)});
   store.set('qp',document.getElementById('qp').value);
 }
 /* ---------- Extranet Alliade hors sinistres : avancement croisé avec Nexxio (J le 11/11) ---------- */
@@ -2039,7 +2041,7 @@ function moisVue(m0,fin){
     const o=g[f.n_nexxio]=g[f.n_nexxio]||{n_nexxio:f.n_nexxio,client:f.client||s.client,ht:0,cout:s.cout,nb:0};o.ht+=f.ht||0;if(f.type!=='avoir')o.nb++});return Object.values(g).filter(o=>Math.abs(o.ht)>0.005)};   // 26/11 : factures et avoirs qui s'annulent (net 0, 4449) : la commande ne compte pas, comme Nexxio
   if(FN.length&&couvre(m0))fac=parCmd(m0,fin);
   if(FN.length&&couvre(pm))facP=parCmd(pm,pmFin);
-  const reste=som(P,x=>x.restant), aF=P.filter(x=>x.rapports>0&&(x.restant||0)>0&&!FACT.get(x.n_nexxio));
+  const reste=som(P,x=>x.restant), aF=P.filter(x=>x.rapports>0&&(x.restant||0)>0&&!SORTI(x.n_nexxio));
   const mg=fac.filter(x=>x.cout!=null), mgCA=som(mg,x=>x.ht), mgC=som(mg,x=>x.cout);
   const delta=(a,b)=>{if(!b)return '';const v=(a-b)/b;return `<span class="chip ${v>=0?'ok':'bad'}">${v>=0?'+':''}${Math.round(v*100)} %</span> vs période précédente`};
   const t=(v,l,s,c)=>`<div class="kpi" style="cursor:default;--c:${c}"><span class="l">${l}</span><b>${v}</b><small>${s}</small></div>`;
@@ -2255,7 +2257,9 @@ function prochaineEtape(n,pl){pl=pl||{};const ap=aPlanifier().some(x=>x.n_nexxio
   const imp=(D.fnx||[]).filter(f=>f.n_nexxio===n&&f.etat==='Envoyé'&&f.type!=='avoir').map(f=>({f,a:Math.round((new Date(today)-new Date(f.date))/864e5)})).sort((a,b)=>b.a-a.a)[0];
   let t='',c='ok';
   if(imp&&imp.a>=60&&imp.a<=365){t=`Facture ${esc(imp.f.numero)} impayée depuis ${imp.a} jours (${e0(imp.f.ht)} HT) : à relancer (Planning, Factures à relancer).`;c='warn'}
-  else if((pl.rapports||0)>0&&(pl.restant||0)>0&&!FACT.get(n)){t=`Rapport reçu : à facturer, reste ${e0(pl.restant)} HT. Utilise « Préparer la facture » plus bas.`;c='info'}
+  else if((pl.rapports||0)>0&&['Prise en compte','Planifiée','Planifié'].includes(pl.statut)){t=`Rapport reçu : commande à terminer dans Nexxio (le robot ne le fait jamais seul)${(pl.restant||0)>0&&!SORTI(n)?`, puis à facturer (reste ${e0(pl.restant)} HT)`:''}.`;c='info'}
+  else if((pl.rapports||0)>0&&pl.statut==='En cours'){t='Rapport reçu mais commande encore « En cours » : à examiner (travaux finis ? retour prévu ?) avant de la terminer ou de la facturer.';c='warn'}
+  else if((pl.rapports||0)>0&&(pl.restant||0)>0&&!SORTI(n)){t=`Rapport reçu : à facturer, reste ${e0(pl.restant)} HT. Utilise « Préparer la facture » plus bas.`;c='info'}
   else if(rt){t='Rendez-vous passé sans rapport : relancer l’équipe pour le rapport d’intervention.';c='warn'}
   else if(ap){const g=(D.logements||{})[n]||{};t=g.vacant?'À planifier : logement vacant, récupérer les clés à l’agence puis poser le rendez-vous.':'À planifier : appeler le locataire pour poser le rendez-vous.';c='warn'}
   else if(((NX[n]||{}).bc||{}).risque==='rouge'||(((NX[n]||{}).bc||{}).risque!=='vert'&&/reprendre/i.test((((NX[n]||{}).bc)||{}).statut||''))){t='BC rouge ou à reprendre : à corriger ou à expliquer au manager (« Demander au manager »). Un BC rouge n’est jamais pris en compte tel quel.';c='warn'}
@@ -2620,15 +2624,19 @@ function factTexte(n){const g=(D.logements||{})[n]||{};const L=g.lignes||[];
 function factBloc(n,pl){if(!pl||!((+pl.rapports||0)>0)||!((+pl.restant||0)>0))return '';
   const g=(D.logements||{})[n]||{}, L=g.lignes||[];
   if(!L.length)return `<div class="s fact"><h4>Préparer la facture</h4>${alliadeRappel(n)}<span class="b2">Lignes du BC non lues (BC absent ou format inconnu) : à reprendre dans Nexxio.</span></div>`;
-  const tot=L.reduce((t,l)=>t+(+l.montant||0),0), ec=tot-(+pl.restant||0), ok=Math.abs(ec)<1;
+  // audit d'Astra, 15/12 (essais I à L) : « Pas d'écart » pour 100,99 € contre 100 € (seuil strictement inférieur à 1 €). Comparaison en centimes entiers, montant exact affiché.
+  const cts=v=>Math.round((+v||0)*100+1e-7*Math.sign(+v||0)), tot=L.reduce((t,l)=>t+cts(l.montant),0)/100, ec=(cts(tot)-cts(pl.restant))/100, ok=cts(tot)===cts(pl.restant);
+  // facture déjà émise (partielle ou avoir) : dit si elle explique l'écart, sans déduire que le total du BC est le montant à facturer
+  const emis=(D.fnx||[]).filter(f=>f.n_nexxio===n&&f.etat!=='Brouillon'&&f.ht!=null).reduce((t,f)=>t+cts(f.ht),0)/100,
+    expl=!ok&&emis!==0?(cts(tot-emis)===cts(pl.restant)?`Déjà facturé dans Nexxio : ${eur(emis)} HT (net des avoirs) ; BC moins déjà facturé = restant : l’écart vient d’une facture partielle ou d’un avoir.`:`Déjà facturé dans Nexxio : ${eur(emis)} HT (net des avoirs) ; cela n’explique pas l’écart.`):'';
   // J le 07/12 (case « Orange si pas métré ») : BC sans prix = pas d'écart ; orange seulement si Nexxio est resté au montant saisi
-  const sp=!!g.sans_prix, saisi=sp?+(((D.lignes||[]).filter(x=>x.n_nexxio===n&&+x.ht>0).pop()||{}).ht)||0:0, pasMetre=sp&&saisi>0&&Math.abs(saisi-(+pl.restant||0))<1;
+  const sp=!!g.sans_prix, saisi=sp?+(((D.lignes||[]).filter(x=>x.n_nexxio===n&&+x.ht>0).pop()||{}).ht)||0:0, pasMetre=sp&&saisi>0&&cts(saisi)===cts(pl.restant);
   return `<div class="s" id="factb"><h4>Préparer la facture</h4>${alliadeRappel(n)}
     <div class="wrap"><table><thead><tr><th>Code</th><th>Libellé</th><th class="num">Qté</th><th>Unité</th><th class="num">Prix unitaire</th><th class="num">Montant HT</th></tr></thead><tbody>${L.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.libelle)}</td><td class="num">${l.qte==null?'':esc(String(l.qte).replace('.',','))}</td><td>${esc(l.unite)}</td><td class="num">${l.pu==null?'':eur(l.pu)}</td><td class="num">${l.montant==null?'':eur(l.montant)}</td></tr>`).join('')}</tbody></table></div>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px"><b>${sp?'BC sans prix':'Total HT du BC : '+eur(tot)}</b><span>Restant à facturer (Nexxio) : ${eur(pl.restant)}</span>
       <span class="chip ${sp?(pasMetre?'warn':'info'):ok?'ok':'warn'}">${sp?(pasMetre?'Pas encore métré':'Montant selon métré (Nexxio)'):ok?'Pas d’écart':'Écart '+(ec>0?'+':'')+eur(ec)}</span>
       <button class="btn prim" id="fact-copie">Copier pour Nexxio</button></div>
-    <span class="b2">${sp?(pasMetre?'La commande est restée au montant saisi ('+eur(saisi)+', quantités par défaut) : ajuste les quantités dans Nexxio après métré avant de facturer.':'Le BC ne donne pas de prix : le montant à facturer est celui de Nexxio, après métré.'):ok?'Les lignes du BC correspondent au restant à facturer.':'Les lignes du BC ne font pas le restant à facturer : une partie est peut-être déjà facturée, ou le restant est faux dans Nexxio. Regarde avant de facturer.'} Le texte copié : code, libellé, quantité, unité, prix unitaire, séparés par des tabulations. Rien n’est créé par le robot : tu colles et tu valides dans Nexxio.</span></div>`}
+    <span class="b2">${sp?(pasMetre?'La commande est restée au montant saisi ('+eur(saisi)+', quantités par défaut) : ajuste les quantités dans Nexxio après métré avant de facturer.':'Le BC ne donne pas de prix : le montant à facturer est celui de Nexxio, après métré.'):ok?'Les lignes du BC correspondent au restant à facturer.':(expl?esc(expl)+' ':'')+'Les lignes du BC ne font pas le restant à facturer : une partie est peut-être déjà facturée, un avoir a été fait, ou le restant est faux dans Nexxio. Regarde avant de facturer ; le montant à facturer est celui de Nexxio, pas le total du BC.'} Le texte copié : code, libellé, quantité, unité, prix unitaire, séparés par des tabulations. Rien n’est créé par le robot : tu colles et tu valides dans Nexxio.</span></div>`}
 function lierFact(n){const b=document.getElementById('fact-copie');if(!b)return;b.onclick=()=>{const t=factTexte(n);
   const fin=()=>{b.textContent='Copié';setTimeout(()=>b.textContent='Copier pour Nexxio',2000)};
   try{navigator.clipboard.writeText(t).then(fin,()=>{prompt('Copier :',t)})}catch(e){prompt('Copier :',t)}}}
@@ -3198,10 +3206,10 @@ function controleFacture(f){
   if(horsL<=-1)pb.push(eur(-horsL)+' de lignes au-dessus du total');
   // 14/12 (audit) : rattachement douteux, rendu visible en haut du bon à payer (rien n'est décidé à la place de J) : montant d'une commande
   // au-dessus de son HT Nexxio (3198 : 5 000 pour 864), commande annulée dans Nexxio (4632, 3757, 4473), grosse facture sans commande (314, 315)
-  const ANNUL=new Set((D.annulees||[]).map(a=>String(a.n_nexxio)));
+  const ANNULEES=new Set((D.annulees||[]).map(a=>String(a.n_nexxio)));      // 15/12 : ne masque plus la coche globale ANNUL
   const hautes=lignes.filter(l=>l.mf!=null&&((NX[l.n]||{}).sst||{}).ht!=null&&l.mf>NX[l.n].sst.ht*1.02+1);   // tour 2 : 2 % de tolérance (6 150 pour 6 135 n'est pas un rattachement douteux)
   if(hautes.length)pb.push('rattachement douteux : '+hautes.map(l=>l.n+' facturée '+eur(l.mf)+' pour '+eur(NX[l.n].sst.ht)+' HT dans Nexxio'+(NX[l.n].sst.ht<=0?' (commande pas chiffrée ?)':'')).join(', '));
-  const ann=lignes.filter(l=>ANNUL.has(String(l.n)));if(ann.length)pb.push('commande annulée dans Nexxio : '+ann.map(l=>l.n).join(', '));
+  const ann=lignes.filter(l=>ANNULEES.has(String(l.n)));if(ann.length)pb.push('commande annulée dans Nexxio : '+ann.map(l=>l.n).join(', '));
   if(!lignes.length&&!f.erreur&&!f.fournisseur&&f.ht>=5000)pb.push('rattachement douteux : grosse facture ('+eur(f.ht)+') sans aucune commande reconnue');
   const faibles=lignes.filter(l=>surete(l.via,f)).length;if(faibles)pb.push(faibles+' rattachement(s) à vérifier ('+[...new Set(lignes.map(l=>surete(l.via,f)).filter(Boolean))].join(', ')+')');
   const classe=!pb.length?'conforme':pb.some(p=>/déjà facturée|^écart|autre prix|lignes non reconnues|au-dessus du total/.test(p))?'ecart':pb.some(p=>/sans rapport/.test(p))?'rapport':'autre';   // 22/11 : une commande déjà facturée (4938 de Rabah Chafa) est un écart, pas un simple rapport manquant
@@ -3826,7 +3834,7 @@ function actionsFact(){const sec=document.getElementById('frel');if(!sec)return;
   const R=FN.filter(f=>age(f)>=RFMIN&&age(f)<=365&&!reg.has(f.numero)).sort((a,b)=>a.date<b.date?-1:1), aPointer=FN.filter(f=>reg.has(f.numero)), vieilles=FN.filter(f=>age(f)>365&&!reg.has(f.numero));   // plus d'un an « Envoyé » : très probablement payées et pas pointées
   const par={};R.forEach(f=>{const o=par[f.client]=par[f.client]||{n:0,ht:0,old:9999,L:[]};o.n++;o.ht+=f.ht||0;o.old=Math.min(o.old,-age(f));o.L.push(f)});
   const cl=Object.entries(par).sort((a,b)=>b[1].ht-a[1].ht);
-  const T=(D.planning||[]).filter(x=>/^(termin|réception)/i.test(x.statut||'')&&(x.restant||0)>0&&!FACT.get(x.n_nexxio)).sort((a,b)=>(b.restant||0)-(a.restant||0));
+  const T=(D.planning||[]).filter(x=>/^(termin|réception)/i.test(x.statut||'')&&(x.restant||0)>0&&!SORTI(x.n_nexxio)).sort((a,b)=>(b.restant||0)-(a.restant||0));
   const msg=(c,o)=>'Bonjour,'+'\n\n'+'Sauf erreur de notre part, les factures suivantes sont en attente de règlement :'+'\n'+o.L.map(f=>'- Facture '+f.numero+' du '+fr(f.date)+' : '+e0(f.ht)+' HT'+(BC[f.n_nexxio]?' (BC '+BC[f.n_nexxio]+')':'')).join('\n')+'\n\n'+'Pouvez-vous nous indiquer la date de paiement prévue ? Merci.'+'\n'+'Cordialement, RMS BATIMENT';
   sec.hidden=false;
   sec.innerHTML=`<h2><span>Factures : à relancer et à facturer</span><span class="tag">${R.length} impayée(s) en retard · ${e0(R.reduce((t,f)=>t+(f.ht||0),0))} HT · ${T.length} terminée(s) à facturer</span></h2>
@@ -3880,7 +3888,7 @@ function chantiersJour(){const sec=document.getElementById('cj');if(!sec)return;
    à encaisser (dont en retard), à payer aux sous-traitants, et ce qu'il reste entre les deux. Une ligne en haut de l'accueil, chaque chiffre mène à sa liste. Lecture seule. */
 /* 20/11 (J : « connecter les briques entre elles pour que les données soient le plus fiables possible ») : UNE seule définition de chaque liste, utilisée partout
    (tuile et vue du Planning, trois colonnes, Ma journée, Chantiers du jour) ; avant, « à planifier » valait 68 ici et 13 là, « RDV passés sans rapport » 53 et 42. */
-function aRetard(){const R=new Map((D.rdv_retard||[]).map(r=>[r.n,r.der]));return (D.planning||[]).filter(x=>{const d=R.get(x.n_nexxio);if(d)x._der=d;return !!d})}   // 26/11 : liste calculée par tableau.rdv_sans_rapport (Python), la même partout
+function aRetard(){const R=new Map((D.rdv_retard||[]).map(r=>[r.n,r]));return (D.planning||[]).filter(x=>{const r=R.get(x.n_nexxio);if(r){x._der=r.der;x._exam=!!r.examiner}return !!r})}   // 26/11 : liste calculée par tableau.rdv_sans_rapport (Python), la même partout
 /* ---------- « Préparer la série » (J, 02/12, « 3 équipes au choix ») : étape d'essai, AUCUN bouton d'envoi ----------
    Pour chaque commande à planifier, trois sous-traitants probables avec la raison, pré-remplis seulement dans les cas nets.
    J choisit et coche ; son choix (coche « serie:<n> ») sert aux propositions suivantes. Le robot n'agit sur rien. */
@@ -3927,7 +3935,7 @@ function tresorerie(){const el=document.getElementById('treso');if(!el)return;
   const regT=new Set((D.extranet_factures||[]).filter(x=>/^réglée/i.test(x.reglee||'')).map(x=>x.ref_fournisseur));
   // mêmes filtres que la liste « à relancer » : factures « Envoyé » de moins d'un an, sans celles déjà réglées selon l'Extranet (à pointer, pas à encaisser)
   const FN=(D.fnx||[]).filter(f=>f.etat==='Envoyé'&&f.type!=='avoir'&&age(f)<=365&&!regT.has(f.numero)),enc=FN.reduce((t,f)=>t+(f.ht||0),0),ret=FN.filter(f=>age(f)>=60&&age(f)<=365).reduce((t,f)=>t+(f.ht||0),0);
-  const fact=(D.planning||[]).filter(x=>x.rapports>0&&(x.restant||0)>0&&!FACT.get(x.n_nexxio)).reduce((t,x)=>t+(x.restant||0),0);
+  const fact=(D.planning||[]).filter(x=>x.rapports>0&&(x.restant||0)>0&&!SORTI(x.n_nexxio)).reduce((t,x)=>t+(x.restant||0),0);
   const pay=FAC.filter(f=>!PAY.get(f.fichier)&&f.ht!=null&&(f.recu||f.date||'').slice(0,10)>=jr(60)).reduce((t,f)=>t+(f.ht||0),0);   // reçues depuis 60 jours : avant, la mise en route « marquer payées » n'a pas été faite pour tout l'historique, le total serait faux
   const mois=L.filter(l=>l.jour.slice(0,7)===today.slice(0,7)&&VRAI(l)),cmd=som(mois);
   const c=(cl,t,v,sous,go)=>`<button class="tz ${cl}" data-tz="${go}"><span class="tzl">${t}</span><b>${e0(v)}</b><small>${sous}</small></button>`;
@@ -3995,7 +4003,7 @@ function accueil(){const el=document.getElementById('acc');if(!el)return;
     return `<section class="c ${c.u&&L.length?'u':''}"><div class="c-t"><h3>${c.t}</h3></div><div class="c-h">${c.h}</div><div class="c-l">${L.length?L.map(x=>{const it=itemsDe(x[2]);return `<div class="c-r" data-ac="${esc(x[2])}"><b>${x[1]}</b><span>${x[0]}</span><small>${it.length?'▾':'›'}</small></div>${it.length?`<div class="c-it" hidden>${it.map(([k,t])=>`<div class="c-i" data-k="${esc(k)}"><b>${esc(k)}</b><span>${esc(t)}</span></div>`).join('')}<div class="c-all" data-all="${esc(x[2])}">Voir toute la liste ›</div></div>`:''}`}).join(''):'<div class="c-vide">Rien à faire ici.</div>'}</div>${bt?`<button class="c-b" data-card="${i}">${bt}</button>`:''}</section>`}).join('')+'</div>';
   // 24/11 : les premières commandes de chaque ligne, cliquables vers leur fiche (comme « À faire par toi » avant l'accueil en cartes)
   function itemsDe(s){let L2=[];
-    if(s==='Relances')L2=aRetard().sort((a,b)=>a._der<b._der?-1:1).slice(0,6).map(x=>[x.n_nexxio,(x.commune||'')+' · RDV du '+fr(x._der)]);
+    if(s==='Relances')L2=aRetard().sort((a,b)=>a._der<b._der?-1:1).slice(0,6).map(x=>[x.n_nexxio,(x.commune||'')+' · RDV du '+fr(x._der)+(x._exam?' · 2 équipes, rapport à examiner':'')]);
     else if(s==='@rdvnx')L2=(D.planning||[]).filter(x=>RDVNOTER(x.n_nexxio)).slice(0,6).map(x=>[x.n_nexxio,x.commune||'']);
     else{const f=get(s);if(f)L2=(f.liste||[]).slice(0,6).map(h=>{const d=document.createElement('div');d.innerHTML=h;const li=d.querySelector('[data-fiche]'),k=li?li.dataset.fiche:'',t=d.textContent.replace(/\s+/g,' ').trim();return [k,t.replace(k,'').trim()]}).filter(x=>x[0])}
     return L2}
@@ -4128,7 +4136,7 @@ function journee0(){
     return `<li data-fiche="${esc(r.n_nexxio)}"><label onclick="event.stopPropagation()"><input type="checkbox" data-env="${esc(r.n_nexxio)}"> envoyé</label> <b>${esc(r.n_nexxio)}</b> ${bai(x.client||x.bailleur||'')} ${esc(x.commune||'')} · rapport de ${esc(r.par||'?')} du ${fr(r.date)}</li>`});
   // 3. factures : commandes avec rapport, pas encore facturées ; celles dont la facture du sous-traitant est reçue d'abord
   // 16/11 (J, idée retenue) : les prêtes (rapport et facture du sous-traitant reçus) classées par montant, la plus grosse en haut
-  const aF=P.filter(x=>x.rapports>0&&(x.restant||0)>0&&!FACT.get(x.n_nexxio)), pretes=aF.filter(x=>fsst(x.n_nexxio).length).sort((a,b)=>(b.restant||0)-(a.restant||0));
+  const aF=P.filter(x=>x.rapports>0&&(x.restant||0)>0&&!SORTI(x.n_nexxio)), pretes=aF.filter(x=>fsst(x.n_nexxio).length).sort((a,b)=>(b.restant||0)-(a.restant||0));
   const nouv=aF.filter(x=>RAP.some(r=>r.n_nexxio===x.n_nexxio&&(r.date||'')>=debut));
   const l3=[...nouv,...pretes.filter(x=>!nouv.includes(x))].map(x=>li(x.n_nexxio,`${esc(x.commune||'')} · ${eur(x.restant)}${fsst(x.n_nexxio).length?' · facture SST reçue':''}${nouv.includes(x)?' · rapport reçu '+nomJ:''}`));
   // 4. relances : RDV passés sans rapport (même liste que la tuile du Planning, sans borne de 60 jours depuis le 20/11) ; RDV pris au téléphone pas encore dans Nexxio
@@ -4146,9 +4154,11 @@ function journee0(){
   const suivA=suivListe();
   const FNJ=(D.fnx||[]).filter(f=>f.etat==='Envoyé'&&f.type!=='avoir'),ageF=f=>Math.round((new Date(today)-new Date(f.date))/864e5),regF=new Set((D.extranet_factures||[]).filter(x=>/^réglée/i.test(x.reglee||'')).map(x=>x.ref_fournisseur));
   const impay=FNJ.filter(f=>ageF(f)>=60&&ageF(f)<=365&&!regF.has(f.numero)).sort((a,b)=>a.date<b.date?-1:1);
-  const termF=P.filter(x=>/^(termin|réception)/i.test(x.statut||'')&&(x.restant||0)>0&&!FACT.get(x.n_nexxio)).sort((a,b)=>(b.restant||0)-(a.restant||0));
+  const termF=P.filter(x=>/^(termin|réception)/i.test(x.statut||'')&&(x.restant||0)>0&&!SORTI(x.n_nexxio)).sort((a,b)=>(b.restant||0)-(a.restant||0));
   // 19/11 : rapport reçu mais commande pas « Terminée » dans Nexxio (contrôle de santé) : à terminer pour que le suivi soit juste
-  const aTerm=P.filter(x=>(x.rapports||0)>0&&['Prise en compte','Planifiée','Planifié'].includes(x.statut)&&(x.restant||0)>0&&!FACT.get(x.n_nexxio));
+  // audit d'Astra, 15/12 : plus de dépendance à la coche « Facturé » ni au solde (une commande planifiée avec rapport restait à terminer même facturée ou à 0 €) ; seul le statut Nexxio compte : terminée = elle n'y est plus
+  const aTerm=P.filter(x=>(x.rapports||0)>0&&['Prise en compte','Planifiée','Planifié'].includes(x.statut));
+  const aExam=P.filter(x=>(x.rapports||0)>0&&x.statut==='En cours');
   const relA=RELB.filter(r=>(r.jour||'')>=jr(60)&&!ENV.get(r.id));
   // 30/11 (veille du premier rappel) : la plomberie d'Amar est facturée par Rabah Chafa (D.facture_via) : pas de relevé pour Amar,
   // ses commandes sont dans celui de Rabah. Chaque ligne dit les prix qui manquent dans l'agenda, à remplir avant d'envoyer.
@@ -4157,6 +4167,7 @@ function journee0(){
     if(L.length&&!ENV.get('rel:'+ymPrec+':'+n))rel.push(`<li style="cursor:default"><label><input type="checkbox" data-env="${esc('rel:'+ymPrec+':'+n)}"> envoyé</label> <b>${esc(n)}</b> · ${L.length} commande(s) de ${esc(nomMois(ymPrec))}${sp?` · <b>${sp} prix à mettre dans l'agenda</b>`:''}</li>`)})}
   const ET=[
     etape(aTerm.length,'À terminer dans Nexxio',`Un rapport est arrivé mais la commande n’est pas encore « Terminée » : à terminer dans Nexxio (le robot ne le fait jamais seul)`,aTerm.map(x=>li(x.n_nexxio,`${esc(x.commune||'')} · statut ${esc(x.statut)} · ${eur(x.restant)}${RAP.some(r=>r.n_nexxio===x.n_nexxio)?'':' · rapport de plus d’un an (hors de la liste lue)'} · <a href="https://rmsbatiment.app.nexxio.fr/main/item?order_number=${encodeURIComponent(x.n_nexxio)}" target="_blank" onclick="event.stopPropagation()">ouvrir dans Nexxio</a>`)),'',''),
+    etape(aExam.length,'Rapport reçu, commande « En cours »','À examiner : travaux finis ou retour prévu ? La fin n’est pas proposée d’office (le robot ne termine jamais seul)',aExam.map(x=>li(x.n_nexxio,`${esc(x.commune||'')} · statut ${esc(x.statut)} · ${x.restant!=null?eur(x.restant):''}`)),'',''),
     etape(impay.length,'Factures impayées en retard',`${e0(impay.reduce((t,f)=>t+(f.ht||0),0))} HT depuis plus de 60 jours : à relancer (texte à copier dans Planning)`,impay.slice(0,6).map(f=>`<li data-fiche="${esc(f.n_nexxio||'')}"><b>${esc(f.numero)}</b> ${esc(f.client||'')} · ${e0(f.ht)} · ${ageF(f)} j</li>`),'Voir les relances','relf'),
     etape(termF.length,'Terminées, pas encore facturées',`${e0(termF.reduce((t,x)=>t+(x.restant||0),0))} HT : commandes terminées ou réceptionnées à facturer`,termF.slice(0,6).map(x=>li(x.n_nexxio,`${esc(x.commune||'')} · ${e0(x.restant)} · ${esc(x.statut)}`)),'Voir à facturer','relf'),
     etape(suivA.length,'À suivre',`${suivA.filter(suivEchu).length} à regarder maintenant · les autres sont mises de côté avec leur raison`,suivA.map(o=>li(o.n,`${esc(String(o.txt||'').slice(0,80))}${o.d?' · le '+fr(o.d):''}`)),'',''),
