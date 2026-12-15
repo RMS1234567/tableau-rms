@@ -939,12 +939,6 @@ body.imprime-releve #p-sst #releve th{color:inherit;border-bottom:1px solid var(
 <div id="arret-zone"></div><div id="vie" class="vie"></div><div id="clics" class="vie"></div><div id="alerte"></div><div id="alerte-cx" class="alerte-cx"></div><div id="alerte-co" class="alerte-co"></div><div id="ptitre"></div>
 <div id="fiche" hidden><div class="in" id="fichein"></div></div><button class="btn" id="haut" hidden title="Haut de page">↑</button>
 <main>
-<details id="nx-direct" class="card" hidden style="margin:8px 0;padding:10px 16px">
-  <summary style="cursor:pointer;font-weight:650" id="nx-heure">Nexxio · première lecture en attente</summary>
-  <p>Interventions du suivi courant. Les devis, factures et listes de travail suivent le cycle complet.</p>
-  <input type="search" id="nx-filtre" placeholder="N° Nexxio, bon, statut…" aria-label="Filtrer les interventions Nexxio">
-  <div style="max-height:42vh;overflow:auto"><table><thead><tr><th>Nexxio</th><th>Bon</th><th>Statut</th><th>Rendez-vous</th><th>Rapports</th><th>Avancement</th></tr></thead><tbody id="nx-corps"></tbody></table></div>
-</details>
 <!-- EXPLOITATION -->
 <div id="p-exploitation">
   <div id="acc"></div><div id="dorment"></div><div id="vieilles"></div>
@@ -1521,7 +1515,7 @@ function rendre(){
     <td class="nw"><b>${esc(l.n_nexxio)||((m=>m?`<span title="Pas saisi par le robot, mais trouvé dans Nexxio">${esc(m[1])}</span>`:'<span class="tag">non saisi</span>')(/^Saisie dans Nexxio : (\d+)/.exec(AUTO(l))))}</b><span class="b2">${esc(l.n_bc)}</span>${l.sst?`<span class="b2" title="Sous-traitant (Nexxio)">◉ ${esc(l.sst)}</span>`:''}</td>
     <td>${bai(l.bailleur)}${l.marche?`<span class="b2">${esc(l.marche)}</span>`:''}</td>
     <td>${esc(l.commune)}</td><td class="num">${eur(l.ht)}</td><td class="nw ${delai(l)?'':''}">${delai(l)?`<span class="chip bad">${fr(l.fin)}</span>`:fr(l.fin)}</td>
-    <td class="motif"><div class="c">${nxMarque(l.n_nexxio)}${nx}${nx&&suiviClair(l)?'<br>':''}${esc(suiviClair(l))}${l.motif?`<details class="det" onclick="event.stopPropagation()"><summary>détail</summary>${esc(humain(l.motif))}</details>`:''}</div></td>
+    <td class="motif"><div class="c">${nx}${nx&&suiviClair(l)?'<br>':''}${esc(suiviClair(l))}${l.motif?`<details class="det" onclick="event.stopPropagation()"><summary>détail</summary>${esc(humain(l.motif))}</details>`:''}</div></td>
     <td class="nw">${l.pdf?`<a class="bt" href="${encodeURI(l.pdf)}" target="_blank">PDF</a>`:''}${l.pdf_joint==='oui'?'<span class="b2 jn">✓ dans Nexxio</span>':l.pdf_joint==='non'?'<span class="b2"><span class="chip warn">à joindre</span></span>':l.pdf_joint==='?'?'<span class="b2"><span class="chip" title="PDF annoncé joint mais absent à la relecture : le robot revérifie">PDF en vérification</span></span>':''}</td></tr>`}).join('')
     :'<tr><td colspan="9" class="vide">Aucune commande pour ces filtres.</td></tr>';
   document.getElementById('plus').innerHTML=r.length>MAXL?`<button class="btn" id="bplus">${tout?'Afficher seulement les '+MAXL+' plus récentes':'Afficher les '+(r.length-MAXL)+' autres commandes'}</button>`:'';
@@ -1764,8 +1758,8 @@ function planning(){
   document.getElementById('lvoirfact').hidden=pv!=='fact';
   const nb=document.getElementById('nb-pla');nb.hidden=!aF.length;nb.textContent=aF.length;nb.style.background='var(--vert)';
   document.getElementById('nfact').textContent=aF.length?aF.length+' commande(s) · '+e0(aF.reduce((s,x)=>s+(x.restant||0),0))+' HT':'';
-  document.getElementById('tfact').innerHTML=fact.length?fact.map(x=>`<tr class="${SORTI(x.n_nexxio)?'traite':''}"><td><b>${esc(x.n_nexxio)}</b>${nxMarque(x.n_nexxio)}</td><td class="nw">${esc(x.n_bc)}</td><td>${cli(x)}</td><td>${esc(x.commune)}</td><td>${esc(x.statut)}${chipSst(x.n_nexxio,x.ht!=null?x.ht:x.restant)}${chipAv(x.n_nexxio)}</td><td class="num">${x.rapports}</td><td class="nw">${(r=>r?`${fr(r)}<span class="b2"><span class="chip ${(new Date(today)-new Date(r))/864e5>30?'bad':(new Date(today)-new Date(r))/864e5>10?'warn':''}">${Math.round((new Date(today)-new Date(r))/864e5)} j</span></span>`:'')(rapDe(x.n_nexxio))}</td><td class="num"><b>${eur(x.restant)}</b></td><td>${pdfA(x.pdf)}</td><td><input type="checkbox" data-fact="${esc(x.n_nexxio)}" ${FACT.get(x.n_nexxio)?'checked':''} title="Marquer facturé (mémorisé sur ce PC)"></td></tr>`).join(''):'<tr><td colspan="10" class="vide">Aucun rapport en attente de facturation.</td></tr>';
-  const ligneRdv=x=>`<tr><td class="nw">${x.rdv_iso&&x.rdv_iso.slice(0,10)===today?'<span class="chip info">Aujourd\'hui</span> '+esc(x.rdv_iso.slice(11)):esc(x.rdv)}</td><td><b>${esc(x.n_nexxio)}</b>${nxMarque(x.n_nexxio)}</td><td class="nw">${esc(x.n_bc)}</td><td>${cli(x)}</td><td>${esc(x.commune)}</td><td>${esc(x.statut)}</td><td>${esc((x.pilote||'').split(' ')[0])}${x.sst?`<span class="b2">◉ ${esc(x.sst)}</span>`:''}</td><td class="num">${eur(x.ht)}</td><td>${pdfA(x.pdf)}</td></tr>`;
+  document.getElementById('tfact').innerHTML=fact.length?fact.map(x=>`<tr class="${SORTI(x.n_nexxio)?'traite':''}"><td><b>${esc(x.n_nexxio)}</b></td><td class="nw">${esc(x.n_bc)}</td><td>${cli(x)}</td><td>${esc(x.commune)}</td><td>${esc(x.statut)}${chipSst(x.n_nexxio,x.ht!=null?x.ht:x.restant)}${chipAv(x.n_nexxio)}</td><td class="num">${x.rapports}</td><td class="nw">${(r=>r?`${fr(r)}<span class="b2"><span class="chip ${(new Date(today)-new Date(r))/864e5>30?'bad':(new Date(today)-new Date(r))/864e5>10?'warn':''}">${Math.round((new Date(today)-new Date(r))/864e5)} j</span></span>`:'')(rapDe(x.n_nexxio))}</td><td class="num"><b>${eur(x.restant)}</b></td><td>${pdfA(x.pdf)}</td><td><input type="checkbox" data-fact="${esc(x.n_nexxio)}" ${FACT.get(x.n_nexxio)?'checked':''} title="Marquer facturé (mémorisé sur ce PC)"></td></tr>`).join(''):'<tr><td colspan="10" class="vide">Aucun rapport en attente de facturation.</td></tr>';
+  const ligneRdv=x=>`<tr><td class="nw">${x.rdv_iso&&x.rdv_iso.slice(0,10)===today?'<span class="chip info">Aujourd\'hui</span> '+esc(x.rdv_iso.slice(11)):esc(x.rdv)}</td><td><b>${esc(x.n_nexxio)}</b></td><td class="nw">${esc(x.n_bc)}</td><td>${cli(x)}</td><td>${esc(x.commune)}</td><td>${esc(x.statut)}</td><td>${esc((x.pilote||'').split(' ')[0])}${x.sst?`<span class="b2">◉ ${esc(x.sst)}</span>`:''}</td><td class="num">${eur(x.ht)}</td><td>${pdfA(x.pdf)}</td></tr>`;
   // 12/11 : filtres d'appel (J part en appeler une série : d'abord ceux jamais appelés, puis ceux à rappeler)
   const occupe=x=>{const g=LOGS[x.n_nexxio];return g&&!g.vacant&&g.nom};
   const FAP={tous:['Tous',()=>true],jamais:['Jamais appelés',x=>occupe(x)&&etatAppels(x.n_nexxio).jamais],
@@ -1800,7 +1794,7 @@ function planning(){
       +(cm?`<span class="b2" title="${esc(cm)}">« ${esc(cm.slice(0,40))}${cm.length>40?'…':''} »</span>`:'')};
   const topoL=x=>{const g=(D.logements||{})[x.n_nexxio];return g&&g.topo?esc(g.topo):note(x)};
   const aT=aplTri(a,x=>dcmd(x)||jourJ(x));
-  document.getElementById('taplan').innerHTML=aT.length?aT.map((x,i)=>`<tr><td class="nw" data-tri="${esc(x.n_nexxio)}"><span class="tag" title="Rang : de la plus ancienne saisie à la plus récente">${i+1}.</span> <b>${esc(x.n_nexxio)}</b>${nxMarque(x.n_nexxio)}<span class="b2">${esc(x.n_bc)}</span></td><td data-tri="${esc(String(dcmd(x)||jourJ(x)||'').replace(/-/g,''))}">${(o=>`<span class="chip ${o.c}">${esc(o.t)}</span>`)(prochaine(x))}${aplDate(x,{nexxio:DCMD[x.n_nexxio]||'',journal:jourJ(x)},today)}</td><td>${cli(x)}<span class="b2">${esc(x.commune)}</span></td><td class="nw">${loc(x)}</td><td class="motif"><div class="c">${topoL(x)}</div></td><td>${esc((x.pilote||'').split(' ')[0])}${x.sst?`<span class="b2">◉ ${esc(x.sst)}</span>`:propSst(x)}</td><td class="num">${eur(x.ht)}</td><td>${pdfA(x.pdf)}</td></tr>`).join(''):'<tr><td colspan="8" class="vide">Tout est planifié.</td></tr>';
+  document.getElementById('taplan').innerHTML=aT.length?aT.map((x,i)=>`<tr><td class="nw" data-tri="${esc(x.n_nexxio)}"><span class="tag" title="Rang : de la plus ancienne saisie à la plus récente">${i+1}.</span> <b>${esc(x.n_nexxio)}</b><span class="b2">${esc(x.n_bc)}</span></td><td data-tri="${esc(String(dcmd(x)||jourJ(x)||'').replace(/-/g,''))}">${(o=>`<span class="chip ${o.c}">${esc(o.t)}</span>`)(prochaine(x))}${aplDate(x,{nexxio:DCMD[x.n_nexxio]||'',journal:jourJ(x)},today)}</td><td>${cli(x)}<span class="b2">${esc(x.commune)}</span></td><td class="nw">${loc(x)}</td><td class="motif"><div class="c">${topoL(x)}</div></td><td>${esc((x.pilote||'').split(' ')[0])}${x.sst?`<span class="b2">◉ ${esc(x.sst)}</span>`:propSst(x)}</td><td class="num">${eur(x.ht)}</td><td>${pdfA(x.pdf)}</td></tr>`).join(''):'<tr><td colspan="8" class="vide">Tout est planifié.</td></tr>';
   serieVue(aT);
   document.getElementById('ncles').textContent=cles.length?cles.length+' logement(s) · '+new Set(cles.map(agenceDe)).size+' agence(s)':'';
   const kc=cles.filter(cherche);
@@ -2524,7 +2518,7 @@ function fiche(n){const o=NX[n];if(!o)return;__fi=n;recentAjout(n);const pl=o.pl
   if(!pl.statut&&!s.statut&&b.nx&&b.nx.statut)x.statut=b.nx.statut;   // 08/12 : annulée : le statut Nexxio, pas celui du journal
   const cout=D.couts&&D.couts[n]!=null?D.couts[n]:null, ht=x.ht!=null&&x.ht!==''?+x.ht:null;
   const c=(l,v,k)=>v||v===0?`<div${k?` class="${k}"`:''}><small>${l}</small>${v}</div>`:'';   // « fort » : chiffres à voir d'abord
-  document.getElementById('fichein').innerHTML=`<h3><span>${o.dv&&!o.pl&&!o.sst?'Devis':'Commande'} ${esc(n)} ${bai(x.client||x.bailleur)}</span><button class="btn" id="ffermer">Fermer</button></h3>${nxMarque(n)}${o.pl||o.sst||o.bc?frise(n,s,b,pl):''}${prochaineEtape(n,pl)}
+  document.getElementById('fichein').innerHTML=`<h3><span>${o.dv&&!o.pl&&!o.sst?'Devis':'Commande'} ${esc(n)} ${bai(x.client||x.bailleur)}</span><button class="btn" id="ffermer">Fermer</button></h3>${o.pl||o.sst||o.bc?frise(n,s,b,pl):''}${prochaineEtape(n,pl)}
     <div class="g">${c('N° BC',esc(x.n_bc||x.n_devis))}${c('Statut',esc(x.statut))}${c('Commune',esc(x.commune))}
     ${c('Montant HT',ht!=null?eur(ht):'','fort')}${c('Payé au sous-traitant',cout!=null?eur(cout):'')}${c('Marge',cout!=null&&ht!=null?`<b class="${ht-cout<0?'neg':''}">${eur(ht-cout)}</b> (${pct((ht-cout)/ht)})`:'')}
     ${c('Commandée le',fr(s.date||b.jour))}${c('RDV',esc(pl.rdv),'fort')}${c('Rapports',pl.rapports!=null?pl.rapports:'')}
@@ -3599,17 +3593,7 @@ addEventListener('beforeunload',()=>store.set('y',scrollY));
 setTimeout(()=>{const n=store.get('rf',null);if(n){store.set('rf',null);try{fiche(n)}catch(e){}}},150);   // fiche rouverte après une mise à jour (24/11)
 // vu le 11/11 : le rechargement coupait une recherche en cours ou une fiche ouverte. On attend que la page soit libre
 // (rien en cours de frappe, fiche et résultats fermés) ; onglet caché : rechargé au retour.
-const brouillons=new Set();
-document.addEventListener('input',e=>{
-  if(e.target.matches('textarea,input:not([type=search]):not([type=checkbox]):not([type=radio]),select,[contenteditable]'))brouillons.add(e.target)
-},true);
-function saisieEnCours(){
-  for(const el of brouillons){
-    if(!el.isConnected||(!el.isContentEditable&&el.value===el.defaultValue))brouillons.delete(el)
-  }
-  return brouillons.size>0||document.activeElement?.isContentEditable||document.querySelector('dialog[open],[role=dialog]:not([hidden]),#nx-direct[open]')
-}
-const occupe=()=>saisieEnCours()||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||!document.getElementById('fiche').hidden||!document.getElementById('gres').hidden||String(getSelection()).length>0;
+const occupe=()=>/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||!document.getElementById('fiche').hidden||!document.getElementById('gres').hidden||String(getSelection()).length>0;
 let __rech=false;const recharger=()=>{if(document.hidden){__rech=true;return}if(occupe()){setTimeout(recharger,30*1000);return}store.set('y',scrollY);location.reload()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&__rech){__rech=false;recharger()}});
 // 23/11 (J : « dès qu'il y a un nouveau truc il se recharge et je perds ma page ») : page en ligne, plus de rechargement automatique ;
@@ -3617,7 +3601,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&__rech){_
 // 24/11 (J : « que sur le dashboard ça soit mis à jour rapidement ») : les nouvelles données du robot sont prises toutes seules dès que J ne fait rien (ni geste depuis
 // 60 s, aucun champ ni fiche ouvert, page visible) ; sinon le bouton reste affiché et J actualise quand il veut. Onglet, vue, défilement et fiche ouverte sont repris.
 var __fi=null;
-function rechargerSansPerdre(){if(occupe()&&!confirm('Actualiser et quitter la saisie en cours ?'))return;store.set('y',scrollY);const f=document.getElementById('fiche');store.set('rf',f&&!f.hidden&&__fi?__fi:null);location.reload()}
+function rechargerSansPerdre(){store.set('y',scrollY);const f=document.getElementById('fiche');store.set('rf',f&&!f.hidden&&__fi?__fi:null);location.reload()}
 function nouvellesDonnees(){let b=document.getElementById('nouv');if(!b){b=document.createElement('button');b.id='nouv';b.className='btn nouv';
   b.onclick=rechargerSansPerdre;document.body.appendChild(b);setTimeout(tenteMaj,20000)}
   b.textContent='Nouvelles données du robot · Actualiser'}
@@ -3704,58 +3688,6 @@ async function coBandeau(){const el=document.getElementById('alerte-co');if(!el)
     document.getElementById('co-sortir').onclick=()=>FB.sortir();const cm=document.getElementById('co-maj');if(cm)cm.onclick=rechargerSansPerdre;return}
   // 23/11 : hors Firebase, alerte rouge permanente : les boutons et coches ne partent pas vers le robot
   el.className='alerte-co rouge';el.innerHTML='<span>⚠ Page locale : vos clics et coches ne sont <b>pas transmis au robot</b> (rien n’est écrit dans OneDrive). Pour agir, ouvrez le tableau en ligne.</span>'}
-// Le suivi en lecture seule n'écrit ni dans les formulaires ni dans les données servant aux actions.
-var nxDernier;
-function nxDetail(n){
-  const x=nxDernier?.lignes[n];
-  if(!x)return '';
-  return (nxDernier.retard?'À vérifier · ':'')+'Nexxio '+nxDernier.heure+' · '+x.statut+' · '+(x.rdv?'RDV '+x.rdv:'Sans RDV')+' · Rapports : '+x.rapports
-}
-function nxMarque(n){return FB?.interventions&&n?'<span class="b2" data-nx-direct="'+esc(n)+'">'+esc(nxDetail(n))+'</span>':''}
-function nxInstaller(source){
-  const zone=document.getElementById('nx-direct'),titre=document.getElementById('nx-heure'),
-    filtre=document.getElementById('nx-filtre'),corps=document.getElementById('nx-corps');
-  zone.hidden=false;
-  let erreur=false;
-  function horloge(){
-    const retard=erreur||!nxDernier||Date.now()-nxDernier.debut>240000;
-    if(nxDernier&&nxDernier.retard!==retard){
-      nxDernier.retard=retard;
-      document.querySelectorAll('[data-nx-direct]').forEach(el=>{el.textContent=nxDetail(el.dataset.nxDirect)})
-    }
-    titre.style.color=retard?'var(--orange)':'var(--vert)';
-    titre.textContent='Nexxio · '+(nxDernier?nxDernier.heure+' · '+Object.keys(nxDernier.lignes).length+' interventions':'première lecture en attente')
-      +(erreur?' · lecture indisponible':retard&&nxDernier?' · données à vérifier':'')
-  }
-  function liste(){
-    if(!nxDernier||!zone.open)return;
-    const q=filtre.value.trim().toLowerCase(),frag=document.createDocumentFragment();
-    for(const [n,x] of Object.entries(nxDernier.lignes).reverse()){
-      const valeurs=[n,x.n_bc,x.statut,x.rdv||'—',x.rapports,x.avancement==null?'—':x.avancement+' %'];
-      if(q&&!valeurs.join(' ').toLowerCase().includes(q))continue;
-      const tr=document.createElement('tr');
-      for(const v of valeurs)tr.insertCell().textContent=v??'';
-      frag.appendChild(tr)
-    }
-    corps.replaceChildren(frag)
-  }
-  zone.addEventListener('toggle',liste);filtre.addEventListener('input',liste);
-  setInterval(horloge,15000);
-  const echec=()=>{erreur=true;horloge()};
-  source(s=>{
-    if(!s)return echec();
-    try{
-      const debut=Number(s.debut);
-      if(!Number.isFinite(debut)||debut<=0||debut>Date.now()+120000)return echec();
-      if(nxDernier&&debut<=nxDernier.debut)return;
-      const lignes=JSON.parse(s.lignes);
-      if(!Object.keys(lignes).length||!Object.entries(lignes).every(([n,x])=>/^\d+$/.test(n)&&typeof x?.statut==='string'&&x.statut))return echec();
-      nxDernier={debut,lignes,heure:new Date(debut).toLocaleTimeString('fr-FR')};
-      erreur=false;horloge();liste();
-    }catch(e){echec()}
-  },echec)
-}
-if(FB?.interventions)nxInstaller(FB.interventions);
 if(FB){coBouton();coBandeau();FB.ecouter(coFB,e=>coBouton(e));
   FB.meta(m=>{coMetaIso=String(m.genere_iso||'');coBandeau();if(m.v&&m.v!==FB.v)nouvellesDonnees()});
   if(FB.vie)FB.vie(x=>{coVie=x;coVieISO=x.quand&&x.quand.toDate?x.quand.toDate().toISOString():(x.quand||null);vie()})}      // nouvelles données du robot : rechargé dès que la page est libre
