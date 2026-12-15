@@ -1211,7 +1211,7 @@ const PAY=flag('pay:'), BAP=flag('bap:'), VIEUX=flag('vieille:');   // 19/11 (J,
    // 13/11 (J) : facture de sous-traitant payée (bon à payer), clé = nom du fichier de la facture   // env: rapport envoyé au bailleur (12/11)
 // 12/11 (J) : aussi les commentaires (« com: ») et les tentatives d'appel au locataire (« app: »), partagés de la même façon
 // « imp: » (cases d'impression retirées le 02/12) reste partagé : les coches déjà écrites ne sont pas effacées
-const CO_P=['imp:','ok:','fact:','dev:','cles:','env:','com:','app:','pay:','bap:','plan:','aff:','part:','ext:','wa:','wam:','wac:','mgr:','mnom:','prop:','suiv:','vue:','diag:','clicpb:','serie:','tel:','dvbc:','ali:','vieille:'], CO_TXT=['dvbc:','ali:','com:','app:','serie:','plan:','aff:','part:','ext:','wa:','wam:','wac:','mgr:','mnom:','suiv:','vue:','diag:','clicpb:','tel:'];   // mgr: question au manager (16/11)   // wam: WhatsApp ouvert à la main (15/11 soir)   // wa: WhatsApp RDV (15/11)   // plan: demande de planification (13/11)
+const CO_P=['imp:','ok:','fact:','dev:','cles:','env:','com:','app:','pay:','bap:','plan:','aff:','part:','dfin:','ext:','wa:','wam:','wac:','mgr:','mnom:','prop:','suiv:','vue:','diag:','clicpb:','serie:','tel:','dvbc:','ali:','vieille:'], CO_TXT=['dvbc:','ali:','com:','app:','serie:','plan:','aff:','part:','dfin:','ext:','wa:','wam:','wac:','mgr:','mnom:','suiv:','vue:','diag:','clicpb:','tel:'];   // mgr: question au manager (16/11)   // wam: WhatsApp ouvert à la main (15/11 soir)   // wa: WhatsApp RDV (15/11)   // plan: demande de planification (13/11)
 const NOTE={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},
   set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k);localStorage.setItem('ts:'+k,Date.now())}catch(e){}coSave(k)}};
 // 02/12 (J : « lorsqu'on clique sur ouvrir dans WhatsApp ça nous amène au bon numéro du sous-traitant et on a juste à leur
@@ -2355,6 +2355,69 @@ function lierPart(n,ht){const go=document.getElementById('pt-go');if(!go)return;
     if(!confirm(`Mettre la part de ${sst} à ${pct} % sur la commande ${n} ?\n\nPart affichée : ${eur(part)} → environ ${eur(apres)} (estimé, recompté par le robot à l'écran).\n${partVus().includes(pct)?'':PART_JAMAIS+'.\n'}Si un contact reçoit la confirmation de RDV, Nexxio peut la renvoyer.\nSans SMS ni mail demandé par le robot.`))return;
     NOTE.set('part:'+n,JSON.stringify({sst,pct,ht:+ht,part,par:qui}));envoye=true;      // bouton gardé désactivé tant que la demande est en attente
     et.innerHTML=partEtat(n)}finally{if(!envoye)go.disabled=false}}}
+/* ---------- bouton « Date de fin » (J, 14/12, case « La date de fin seulement ») : la « Date de fin théorique » d'une commande, jamais le RDV ni une autre date. Coche partagée
+   dfin:<n> = {date (AAAA-MM-JJ), par}. Un clic = une commande. Mêmes règles que « Changer la part » : pas de 2e clic tant que la demande attend ; « Réessayer » seulement si
+   etat « erreur » ou « refusé » et ecrit exactement false ; tout autre résultat présent = « À vérifier dans Nexxio », sans bouton ; « en cours » compté depuis res.quand ;
+   ancien résultat jamais pris pour la réponse au nouveau clic. La date de fin actuelle de Nexxio n'est pas dans le tableau : le robot la lit à l'ouverture et la dit dans
+   son résultat. « par » obligatoire : pas de bouton actif dans le fichier HTML local. */
+const DFIN_TXT='Seule la « Date de fin théorique » change : jamais le RDV ni une autre date. Rien n\'est envoyé.';
+const dfinDem=n=>{try{const v=NOTE.get('dfin:'+n);return v?JSON.parse(v):null}catch(e){return null}};
+// 15/12 (manager) : la date du jour est relue à chaque clic (une page restée ouverte après minuit ne doit pas accepter la date d'hier)
+const dfinAuj=()=>{const d=new Date(),p=x=>String(x).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
+const dfinMax=()=>{const d=new Date(dfinAuj()+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+730);return d.toISOString().slice(0,10)};
+function dfinDate(v){if(!/^\d{4}-\d{2}-\d{2}$/.test(String(v||'')))return {raison:'date illisible'};
+  const d=new Date(v+'T00:00:00Z');if(isNaN(d)||d.toISOString().slice(0,10)!==v)return {raison:'date illisible'};
+  if(v<dfinAuj())return {raison:'date déjà passée'};if(v>dfinMax())return {raison:'date à plus de deux ans'};return {date:v,raison:''}}
+function dfinRaison(n,pl,s,nbc){const st=(pl&&pl.statut)||(s&&s.statut)||'';
+  if(!pl&&!s)return 'pas une commande';
+  const it=D.intouchables||{'F64715':'4029'};if(Object.entries(it).some(([b,m])=>String(n)===String(m)||(!!nbc&&String(nbc).toUpperCase()===String(b).toUpperCase())))return 'commande intouchable';
+  if(!['Prise en compte','Planifiée','En cours'].includes(st))return 'statut '+st;
+  if(+((pl&&pl.rapports)||0)>0)return 'rapport';
+  const am=(D.alliade_modifs||{})[n];if(am&&am.etat&&am.etat!=='ok'&&am.etat!=='sans_objet')return 'modification Alliade en attente';
+  const lj=(typeof L!=='undefined'?L:[]).filter(l=>l.n_nexxio===n&&l.risque);if(lj.length&&lj[lj.length-1].risque==='rouge')return 'BC rouge';
+  if(typeof suivLire==='function'&&suivLire(n))return 'dans « À suivre »';
+  if((D.fnx||[]).some(f=>f.n_nexxio===n))return 'déjà facturée dans Nexxio';
+  return ''}
+const dfinRefus=a=>!!a&&(a.etat==='erreur'||a.etat==='refusé')&&a.ecrit===false;
+const dfinApres=a=>!!a&&!dfinRefus(a);
+const dfinTs=n=>+(()=>{try{return localStorage.getItem('ts:dfin:'+n)}catch(e){return 0}})()||0;
+const dfinEnAttente=n=>{const d=dfinDem(n),a=(D.actions||{})['dfin:'+n];return !!d&&!(a&&a.ts>=dfinTs(n))};
+function dfinEtat(n){const d=dfinDem(n),a=(D.actions||{})['dfin:'+n],res=a&&(!d||a.ts>=dfinTs(n))?a:null;
+  if(d&&!res)return `<span class="chip info">Demande envoyée</span> date de fin au ${esc(fr(d.date))} <span class="tag">le robot passe dans 1 à 2 min ; si le journal des BC est suspect, le clic attend</span>`;
+  if(!res)return '';
+  const q=res.quand?`<span class="b2">le ${fr(String(res.quand).slice(0,10))} à ${esc(String(res.quand).slice(11,16))}</span>`:'';
+  if(res.etat==='en cours'){const t=Date.parse(res.quand||'')||+res.ts||0;
+    if(t&&Date.now()-t>30*60000)return '<span class="chip warn">En cours depuis plus de 30 min</span> <span class="tag">vérifier dans Nexxio avant de recliquer</span>';
+    return '<span class="chip info">En cours</span> <span class="tag">le robot change la date de fin ; si cela reste ainsi plus de 30 min : vérifier dans Nexxio avant de recliquer</span>'}
+  if(res.etat==='ok')return `<span class="chip ok">Fait par le robot</span> ${esc(res.message||'')}${q}`;
+  if(dfinApres(res))return `<span class="chip warn">À vérifier dans Nexxio</span> ${esc(res.message||'')}<span class="b2">Une partie du geste a pu être enregistrée : vérifie dans Nexxio avant tout autre essai (pas de nouveau clic).</span>${q}`;
+  return `<span class="chip bad">Non fait</span> ${esc(res.message||'')}${q}`}
+function dfinBloc(n,pl,s,b){const a=(D.actions||{})['dfin:'+n];
+  const rz=dfinRaison(n,pl,s,b&&b.n_bc||(pl&&pl.n_bc)||(s&&s.n_bc));
+  // 15/12 (manager) : après un changement réussi (« ok », sans nouvelle demande), la date se décale souvent : le champ et le bouton reviennent, la date posée est rappelée
+  const clos=!!a&&a.etat==='ok'&&!dfinEnAttente(n),seul=(dfinApres(a)&&!clos)||dfinEnAttente(n)||(!!a&&a.etat==='en cours');
+  if(rz&&!seul&&!clos)return '';
+  const tete='<h4>Date de fin</h4>';
+  if(seul||(rz&&clos))return `<div class="s planif">${tete}<div id="df-etat">${dfinEtat(n)}</div></div>`;
+  if(!WEB)return `<div class="s planif">${tete}<span class="b2">À faire depuis le tableau en ligne (le fichier local ne connaît pas le compte).</span></div>`;
+  const bc=b&&b.fin&&dfinDate(b.fin).date?b.fin:'',pose=clos&&dfinDem(n)&&dfinDem(n).date&&dfinDate(dfinDem(n).date).date?dfinDem(n).date:'';
+  const st=(pl&&pl.statut)||(s&&s.statut)||'';
+  return `<div class="s planif">${tete}
+    <div class="pf"><label>Nouvelle date de fin<input type="date" id="df-date" min="${esc(dfinAuj())}" max="${esc(dfinMax())}" value="${esc(pose||bc)}"></label>
+      <button class="btn prim" id="df-go">${dfinRefus(a)?'Réessayer':'Changer la date de fin'}</button></div>
+    <span class="b2">${esc(DFIN_TXT)}</span>${bc?`<span class="b2">Date proposée : le délai du BC (${esc(fr(bc))}).</span>`:''}
+    ${['Planifiée','En cours'].includes(st)?'<span class="b2">Si un contact reçoit la confirmation de RDV par mail ou SMS, le robot refusera et le dira.</span>':''}
+    <span class="b2">Date de fin actuelle : lue par le robot à l'ouverture de la commande (elle n'est pas dans ce tableau).</span>
+    <div id="df-etat" style="margin-top:8px">${dfinEtat(n)}</div></div>`}
+function lierDfin(n){const go=document.getElementById('df-go');if(!go)return;const et=document.getElementById('df-etat'),inp=document.getElementById('df-date');
+  go.onclick=async()=>{if(go.disabled)return;go.disabled=true;let envoye=false;      // un seul clic à la fois
+   try{const dd=dfinDate(inp.value);if(!dd.date){et.innerHTML=`<span class="chip warn">${esc(dd.raison)}</span>`;return}
+    const qui=webQui();if(!qui){et.innerHTML='<span class="chip bad">Demande non envoyée</span> Connecte-toi au tableau en ligne : le robot refuse un clic sans compte.';return}
+    const ok=await coEtat().catch(()=>'off');
+    if(ok!=='on'){et.innerHTML='<span class="chip bad">Demande non envoyée</span> Le partage des coches n\'est pas actif sur ce PC : le robot ne verrait pas la demande.';return}
+    if(!confirm(`Mettre la date de fin théorique de la commande ${n} au ${fr(dd.date)} ?\n\nLe RDV et les autres dates ne changent pas. Sans SMS ni mail demandé par le robot.`))return;
+    NOTE.set('dfin:'+n,JSON.stringify({date:dd.date,par:qui}));envoye=true;
+    et.innerHTML=dfinEtat(n)}finally{if(!envoye)go.disabled=false}}}
 function fiche(n){const o=NX[n];if(!o)return;__fi=n;recentAjout(n);const pl=o.pl||{},s=o.sst||{},b=o.bc||{},dvx=o.dv||{},x=Object.assign({},dvx,b,s,pl);
   if(!pl.statut&&!s.statut&&b.nx&&b.nx.statut)x.statut=b.nx.statut;   // 08/12 : annulée : le statut Nexxio, pas celui du journal
   const cout=D.couts&&D.couts[n]!=null?D.couts[n]:null, ht=x.ht!=null&&x.ht!==''?+x.ht:null;
@@ -2365,7 +2428,7 @@ function fiche(n){const o=NX[n];if(!o)return;__fi=n;recentAjout(n);const pl=o.pl
     ${c('Commandée le',fr(s.date||b.jour))}${c('RDV',esc(pl.rdv),'fort')}${c('Rapports',pl.rapports!=null?pl.rapports:'')}
     ${c('Restant à facturer',pl.restant!=null?eur(pl.restant):'','fort')}${c('Facturée le',fr(s.facturee))}${c('Pilote',esc(pl.pilote||x.pilote))}
     ${c('Sous-traitant(s)',s.sst&&Object.keys(s.sst).length?Object.entries(s.sst).map(([k,v])=>esc(k)+' · '+eur(v)).join('<br>'):'')}${c('Délai du BC',fr(b.fin))}${c('Contrôle robot',b.risque?pill(b.risque):'')}</div>
-    ${partZeroBloc(n,s,ht)}${partBloc(n,pl,s,ht)}${affecterBloc(n,pl,s)}${planifBloc(n,pl,s)}${waBloc(n,pl)}${waCreneauBloc(n,pl)}
+    ${partZeroBloc(n,s,ht)}${partBloc(n,pl,s,ht)}${dfinBloc(n,pl,s,b)}${affecterBloc(n,pl,s)}${planifBloc(n,pl,s)}${waBloc(n,pl)}${waCreneauBloc(n,pl)}
     ${rdvLoc(n,pl)}
     ${(o.ag||[]).length&&!agendaRedit(n,o,pl,s)?`<div class="s ag"><h4>Agenda</h4>${o.ag.sort((a,b)=>a.debut<b.debut?-1:1).map(e=>`<div>${fr(e.debut.slice(0,10))} ${esc(e.debut.slice(11,16))} · <b>${esc(e.equipe)}</b>${e.prix?' · '+eur(e.prix):''}<span class="b2">${esc(e.lieu)}${e.note?' · '+esc(e.note):''}</span></div>`).join('')}</div>`:''}
     ${accesBloc(n)}${occBloc(n)}${iaRatBloc(n)}${lignesBloc(n)}${propBloc(n)}
@@ -2376,7 +2439,7 @@ function fiche(n){const o=NX[n];if(!o)return;__fi=n;recentAjout(n);const pl=o.pl
     ${factBloc(n,pl)}
     ${alliadeBloc(n)}
     <div class="s">${b.pdf?pdfA(b.pdf,'Voir le BC (PDF)')+' · ':''}<a href="https://rmsbatiment.app.nexxio.fr/main/item?order_number=${encodeURIComponent(n)}" target="_blank">Ouvrir dans Nexxio</a>${agendaUrl(n,pl,x)?` · <a class="btn" href="${esc(agendaUrl(n,pl,x))}" target="_blank" title="Ouvre Google Agenda avec l'événement rempli comme le bouton de Nexxio : choisir l'agenda du sous-traitant puis Enregistrer">Ajouter à l'agenda</a>`:''}</div>`;
-  lierRdvLoc(n);lierSuiv(n);lierFact(n);lierProp(n);lierAlliade(n);lierPlanif(n);lierAffecter(n);lierPart(n,ht);lierWa(n);lierWac(n);lierBlocBC();
+  lierRdvLoc(n);lierSuiv(n);lierFact(n);lierProp(n);lierAlliade(n);lierPlanif(n);lierAffecter(n);lierPart(n,ht);lierDfin(n);lierWa(n);lierWac(n);lierBlocBC();
   const f=document.getElementById('fiche');f.hidden=false;enColonnes();document.getElementById('ffermer').onclick=()=>f.hidden=true;f.onclick=e=>{if(e.target===f)f.hidden=true}}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('fiche').hidden=true});
 // 13/11 (J) : même événement que le lien « Ajoutez le à votre agenda Google » de Nexxio (vu sur 5264) : « RMS BATIMENT - <n° BC> »,
@@ -3540,8 +3603,8 @@ function vie(){const el=document.getElementById('vie');if(!el)return;
 // 23/11 (J : « accusé de réception des clics ») : chaque clic d'action (Planifier, Valider Extranet, WhatsApp, message au manager) reste « en attente du robot »
 // tant que le résultat (actions_tableau.json, D.actions) n'est pas plus récent que le clic ; rouge au-delà de 30 min
 function clicsAttente(){const el=document.getElementById('clics');if(!el)return;if(!FB){el.innerHTML='';el.className='vie';return}
-  const now=Date.now(),A=D.actions||{},NOMS={plan:'Planifier',aff:'Affecter',part:'Changer la part',ext:'Valider Extranet',wa:'WhatsApp',dem:'Message au manager',conf:'Confirmation'},L=[];
-  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),m=/^(plan|aff|part|ext|wa|mgr:bc|mgr:conf):(.+)$/.exec(k);if(!m)continue;
+  const now=Date.now(),A=D.actions||{},NOMS={plan:'Planifier',aff:'Affecter',part:'Changer la part',dfin:'Date de fin',ext:'Valider Extranet',wa:'WhatsApp',dem:'Message au manager',conf:'Confirmation'},L=[];
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),m=/^(plan|aff|part|dfin|ext|wa|mgr:bc|mgr:conf):(.+)$/.exec(k);if(!m)continue;
     const v=localStorage.getItem(k),ts=+localStorage.getItem('ts:'+k)||0;if(!v||v==='0'||!ts||now-ts>3*864e5)continue;
     const t=m[1]==='mgr:bc'?'dem':m[1]==='mgr:conf'?'conf':m[1],a=A[(t==='conf'?'dem':t)+':'+m[2]],at=a?(t==='conf'?+a.conf_ts||0:(+a.ts||(a.quand?new Date(a.quand).getTime():0))):0;
     if(a&&at>=ts)continue;L.push({t,n:m[2],min:Math.round((now-ts)/60000)})}}catch(e){}
