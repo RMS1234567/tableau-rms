@@ -1211,7 +1211,7 @@ const PAY=flag('pay:'), BAP=flag('bap:'), VIEUX=flag('vieille:');   // 19/11 (J,
    // 13/11 (J) : facture de sous-traitant payée (bon à payer), clé = nom du fichier de la facture   // env: rapport envoyé au bailleur (12/11)
 // 12/11 (J) : aussi les commentaires (« com: ») et les tentatives d'appel au locataire (« app: »), partagés de la même façon
 // « imp: » (cases d'impression retirées le 02/12) reste partagé : les coches déjà écrites ne sont pas effacées
-const CO_P=['imp:','ok:','fact:','dev:','cles:','env:','com:','app:','pay:','bap:','plan:','aff:','part:','dfin:','ext:','wa:','wam:','wac:','mgr:','mnom:','prop:','suiv:','vue:','diag:','clicpb:','serie:','tel:','dvbc:','ali:','vieille:'], CO_TXT=['dvbc:','ali:','com:','app:','serie:','plan:','aff:','part:','dfin:','ext:','wa:','wam:','wac:','mgr:','mnom:','suiv:','vue:','diag:','clicpb:','tel:'];   // mgr: question au manager (16/11)   // wam: WhatsApp ouvert à la main (15/11 soir)   // wa: WhatsApp RDV (15/11)   // plan: demande de planification (13/11)
+const CO_P=['imp:','ok:','fact:','dev:','cles:','env:','com:','app:','pay:','bap:','plan:','aff:','part:','dfin:','lig:','ret:','ext:','wa:','wam:','wac:','mgr:','mnom:','prop:','suiv:','vue:','diag:','clicpb:','serie:','tel:','dvbc:','ali:','vieille:'], CO_TXT=['dvbc:','ali:','com:','app:','serie:','plan:','aff:','part:','dfin:','lig:','ret:','ext:','wa:','wam:','wac:','mgr:','mnom:','suiv:','vue:','diag:','clicpb:','tel:'];   // mgr: question au manager (16/11)   // wam: WhatsApp ouvert à la main (15/11 soir)   // wa: WhatsApp RDV (15/11)   // plan: demande de planification (13/11)
 const NOTE={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},
   set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k);localStorage.setItem('ts:'+k,Date.now())}catch(e){}coSave(k)}};
 // 02/12 (J : « lorsqu'on clique sur ouvrir dans WhatsApp ça nous amène au bon numéro du sous-traitant et on a juste à leur
@@ -2299,7 +2299,7 @@ const partVus=()=>{const P=Object.values(D.parts_zero||{})[0];return (P&&P.pct_v
 const partPctOk=v=>/^\d{1,3}$/.test(String(v).trim())&&+v>=1&&+v<=100;
 function partRaison(n,pl,s,ht){const st=(pl&&pl.statut)||(s&&s.statut)||'';
   if(!['Prise en compte','Planifiée','En cours'].includes(st))return 'statut '+st;
-  if(String(n)==='4029')return 'F64715';
+  if(intouch(n,pl,s))return 'F64715';      // 15/12 : liste D.intouchables, F64715 / 4029 par défaut
   const noms=Object.keys((s&&s.sst)||{}).filter(x=>!/lakchiri|gestion bureau/i.test(x));
   if(noms.length!==1)return noms.length?'plusieurs sous-traitants':'aucun sous-traitant';
   if(+((pl&&pl.rapports)||0)>0)return 'rapport';
@@ -2370,11 +2370,11 @@ function dfinDate(v){if(!/^\d{4}-\d{2}-\d{2}$/.test(String(v||'')))return {raiso
   if(v<dfinAuj())return {raison:'date déjà passée'};if(v>dfinMax())return {raison:'date à plus de deux ans'};return {date:v,raison:''}}
 function dfinRaison(n,pl,s,nbc){const st=(pl&&pl.statut)||(s&&s.statut)||'';
   if(!pl&&!s)return 'pas une commande';
-  const it=D.intouchables||{'F64715':'4029'};if(Object.entries(it).some(([b,m])=>String(n)===String(m)||(!!nbc&&String(nbc).toUpperCase()===String(b).toUpperCase())))return 'commande intouchable';
+  if(intouch(n,pl,s,nbc))return 'commande intouchable';
   if(!['Prise en compte','Planifiée','En cours'].includes(st))return 'statut '+st;
   if(+((pl&&pl.rapports)||0)>0)return 'rapport';
   const am=(D.alliade_modifs||{})[n];if(am&&am.etat&&am.etat!=='ok'&&am.etat!=='sans_objet')return 'modification Alliade en attente';
-  const lj=(typeof L!=='undefined'?L:[]).filter(l=>l.n_nexxio===n&&l.risque);if(lj.length&&lj[lj.length-1].risque==='rouge')return 'BC rouge';
+  const lj=sur(()=>L,[]).filter(l=>l.n_nexxio===n&&l.risque);if(lj.length&&lj[lj.length-1].risque==='rouge')return 'BC rouge';
   if(typeof suivLire==='function'&&suivLire(n))return 'dans « À suivre »';
   if((D.fnx||[]).some(f=>f.n_nexxio===n))return 'déjà facturée dans Nexxio';
   return ''}
@@ -2418,6 +2418,98 @@ function lierDfin(n){const go=document.getElementById('df-go');if(!go)return;con
     if(!confirm(`Mettre la date de fin théorique de la commande ${n} au ${fr(dd.date)} ?\n\nLe RDV et les autres dates ne changent pas. Sans SMS ni mail demandé par le robot.`))return;
     NOTE.set('dfin:'+n,JSON.stringify({date:dd.date,par:qui}));envoye=true;
     et.innerHTML=dfinEtat(n)}finally{if(!envoye)go.disabled=false}}}
+/* ---------- boutons « Voir les lignes » et « Retirer » (J, 14/12 : « Oui, une ligne par clic » ; interface décrite par l'agent Saisie, retirer_ligne.py). Deux coches :
+   lig:<n> = {par} (lecture seule : le robot lit les lignes dans Nexxio, rien n'est changé) puis ret:<n> = {code, montant, ht, ht_apres, par}, recopiée de la ligne montrée.
+   Une ligne par clic, jamais « tout retirer », jamais une commande Alliade (ses lignes suivent l'Extranet, règle 22). « Retirer » seulement sur une lecture réussie de moins
+   d'une heure, jamais après un retrait ou une réponse du robot plus récents que la lecture. « Réessayer » seulement si etat « erreur » ou « refusé » et ecrit exactement false
+   (après une nouvelle lecture) ; tout autre résultat de retrait = « À vérifier dans Nexxio », sans bouton. Titres et codes des lignes passent par esc. */
+const LIG_AIDE='Le robot lit les lignes dans Nexxio, rien n\'est changé.';
+const RET_PART='Le robot s\'attend à ce que la part d\'un sous-traitant sur cette ligne parte avec elle ; pas encore vu en vrai.';
+const RET_INCONNU='L\'effet sur le RDV n\'a pas non plus été vu en vrai. Premier essai conseillé : une ligne sans sous-traitant.';
+const sur=(f,d)=>{try{return f()}catch(e){return d}};      // 15/12 : NX, L, FACT_SST peuvent ne pas exister encore (typeof d'une const non initialisée lève une erreur)
+function intouch(n,pl,s,nbc){const it=D.intouchables||{'F64715':'4029'};
+  const b=String(nbc||(pl&&pl.n_bc)||(s&&s.n_bc)||sur(()=>NX[n].bc.n_bc,'')||'').toUpperCase();
+  return Object.entries(it).some(([c,m])=>String(n)===String(m)||(!!b&&b===String(c).toUpperCase()))}
+const ligDem=(k,n)=>{try{const v=NOTE.get(k+':'+n);return v?JSON.parse(v):null}catch(e){return null}};
+const ligTs=(k,n)=>+(()=>{try{return localStorage.getItem('ts:'+k+':'+n)}catch(e){return 0}})()||0;
+const ligAtt=(k,n)=>{const d=ligDem(k,n),a=(D.actions||{})[k+':'+n];return !!d&&!(a&&a.ts>=ligTs(k,n))};
+const ligRes=(k,n)=>{const d=ligDem(k,n),a=(D.actions||{})[k+':'+n];return a&&(!d||a.ts>=ligTs(k,n))?a:null};
+const retRefus=a=>!!a&&(a.etat==='erreur'||a.etat==='refusé')&&a.ecrit===false;
+function retRaison(n,pl,s,nbc){const st=(pl&&pl.statut)||(s&&s.statut)||'';
+  if(!pl&&!s)return 'pas une commande';
+  if(!['Prise en compte','Planifiée','En cours'].includes(st))return 'statut '+st;
+  if(intouch(n,pl,s,nbc))return 'commande intouchable';
+  const x=Object.assign({},sur(()=>NX[n].bc,null)||{},pl||{},s||{}),nb=String(nbc||x.n_bc||''),cl=String(x.client||'').toUpperCase();
+  // même critère que retirer_ligne.refus_avant : n° de BC Alliade (G/F + 5 chiffres) ou client de la table des clients d'Alliade (reglages), puis le mot « alliade » en plus
+  if(/^[GF]\d{5}$/i.test(nb.trim())||(D.clients_alliade||[]).some(c=>c&&cl.startsWith(String(c).toUpperCase()))||/alliade/i.test(String(x.client||x.bailleur||'')))return 'commande Alliade : ses lignes suivent l\'Extranet';
+  if(+((pl&&pl.rapports)||0)>0)return 'rapport';
+  if((s&&(s.factures||[]).length)||(sur(()=>FACT_SST[n],null)||[]).length)return 'facture de sous-traitant citée';
+  const am=(D.alliade_modifs||{})[n];if(am&&am.etat&&am.etat!=='ok'&&am.etat!=='sans_objet')return 'modification Alliade en attente';
+  const lj=sur(()=>L,[]).filter(l=>l.n_nexxio===n&&l.risque);if(lj.length&&lj[lj.length-1].risque==='rouge')return 'BC rouge';
+  if(typeof suivLire==='function'&&suivLire(n))return 'dans « À suivre »';
+  if((D.fnx||[]).some(f=>f.n_nexxio===n))return 'déjà facturée dans Nexxio';
+  return ''}
+function ligEtat(n){const a=ligRes('lig',n);
+  if(!a)return ligAtt('lig',n)?'<span class="chip info">Demande envoyée</span> <span class="tag">le robot passe dans 1 à 2 min</span>':'';
+  const q=a.quand?`<span class="b2">le ${fr(String(a.quand).slice(0,10))} à ${esc(String(a.quand).slice(11,16))}</span>`:'';
+  if(a.etat==='en cours')return '<span class="chip info">Lecture en cours</span>';
+  if(a.etat==='ok')return `<span class="chip ok">Lignes lues</span> ${esc(a.message||'')}${q}`;
+  return `<span class="chip bad">Non lu</span> ${esc(a.message||'')}${q}`}
+function retEtat(n){const d=ligDem('ret',n),a=ligRes('ret',n);
+  if(d&&!a)return `<span class="chip info">Demande envoyée</span> ligne ${esc(d.code)} <span class="tag">le robot passe dans 1 à 2 min ; si le journal des BC est suspect, le clic attend</span>`;
+  if(!a)return '';
+  const q=a.quand?`<span class="b2">le ${fr(String(a.quand).slice(0,10))} à ${esc(String(a.quand).slice(11,16))}</span>`:'';
+  if(a.etat==='en cours'){const t=Date.parse(a.quand||'')||+a.ts||0;
+    if(t&&Date.now()-t>30*60000)return '<span class="chip warn">En cours depuis plus de 30 min</span> <span class="tag">vérifier dans Nexxio avant de recliquer</span>';
+    return '<span class="chip info">En cours</span> <span class="tag">le robot retire la ligne ; si cela reste ainsi plus de 30 min : vérifier dans Nexxio avant de recliquer</span>'}
+  if(a.etat==='ok')return `<span class="chip ok">Fait par le robot</span> ${esc(a.message||'')}${q}<span class="b2">Les lignes ont changé : relis-les avant tout autre retrait.</span>`;
+  if(!retRefus(a))return `<span class="chip warn">À vérifier dans Nexxio</span> ${esc(a.message||'')}<span class="b2">Une partie du geste a pu être enregistrée : vérifie dans Nexxio avant tout autre essai (pas de nouveau clic).</span>${q}`;
+  return `<span class="chip bad">Non fait</span> ${esc(a.message||'')}${q}<span class="b2">Relis les lignes pour réessayer.</span>`}
+function retLignesBloc(n,pl,s,b){const lg=ligRes('lig',n),rt=ligRes('ret',n),att=ligAtt('lig',n)||ligAtt('ret',n),enc=(lg&&lg.etat==='en cours')||(rt&&rt.etat==='en cours');
+  const rz=retRaison(n,pl,s,b&&b.n_bc);const visible=!!(att||enc||(rt&&!retRefus(rt)&&rt.etat!=='ok'));
+  if(rz&&!visible&&!rt)return '';
+  const tete='<h4>Retirer une ligne</h4>';
+  const etats=`<div id="lg-etat">${ligEtat(n)}</div><div id="rt-etat">${retEtat(n)}</div>`;
+  if(rz)return `<div class="s planif">${tete}${etats}<span class="b2">Plus de bouton : ${esc(rz)}.</span></div>`;
+  if(!WEB)return `<div class="s planif">${tete}<span class="b2">À faire depuis le tableau en ligne (le fichier local ne connaît pas le compte).</span></div>`;
+  const age=lg?(Date.now()-(Date.parse(lg.quand||'')||+lg.ts||0)):1e12;
+  const neuve=!!lg&&lg.etat==='ok'&&Array.isArray(lg.lignes)&&age<=60*60000&&!(rt&&(+rt.ts||0)>=(+lg.ts||0))&&!att&&!enc;
+  const rel=rt&&rt.etat==='ok'?'périmée : un retrait a eu lieu':lg&&age>60*60000?'plus d\'une heure':'';
+  let tab='';
+  if(lg&&lg.etat==='ok'&&Array.isArray(lg.lignes)){
+    tab=`<table class="lgt"><thead><tr><th>Code</th><th>Ligne</th><th>Qté</th><th>Montant HT</th><th>Total après</th><th></th></tr></thead><tbody>${lg.lignes.map((l,i)=>`<tr><td><b>${esc(l.code)}</b></td><td>${esc(l.titre)}${(l.sst||[]).length?`<span class="b2">Part de sous-traitant : ${esc((l.sst||[]).join(', '))}</span>`:''}</td><td>${esc(l.q)}</td><td>${eur(l.montant)}</td><td>${eur(l.ht_apres)}</td><td>${l.refus?`<span class="b2">${esc(l.refus)}</span>`:neuve?`<button class="btn" data-ret="${i}" data-code="${esc(l.code)}" data-ts="${esc(lg.ts)}">Retirer</button>`:''}</td></tr>`).join('')}</tbody></table><span class="b2">Total de la commande : ${eur(lg.ht)} HT.${!neuve&&rel?' Lecture '+esc(rel)+' : relis les lignes.':''}</span>`}
+  const voir=att||enc?'':`<button class="btn prim" id="lg-voir">${retRefus(rt)?'Réessayer (relire les lignes)':lg?'Relire les lignes':'Voir les lignes'}</button>`;
+  return `<div class="s planif">${tete}${voir} <span class="b2">${esc(LIG_AIDE)}</span>${tab}
+    <span class="b2">${esc(RET_PART)}</span><span class="b2">${esc(RET_INCONNU)}</span>${etats}</div>`}
+// 15/12 (manager) : « une demande attend déjà » et « la lecture est encore valable » sont revérifiés à chaque étape (avant et après le partage des coches, après la confirmation, juste avant d'écrire) :
+// un autre onglet peut écrire ret:<n> / lig:<n> pendant qu'on confirme. Message de refus, ou '' si tout est bon.
+function retCtrl(n,btn){
+  if(ligAtt('ret',n)||ligAtt('lig',n))return 'Une demande attend déjà d\'être servie par le robot : rien n\'est envoyé.';
+  if(!btn)return '';
+  const lg=ligRes('lig',n),l=lg&&Array.isArray(lg.lignes)?lg.lignes[+btn.dataset.ret]:null,rt0=ligRes('ret',n),age=lg?(Date.now()-(Date.parse(lg.quand||'')||+lg.ts||0)):1e12;
+  if(!lg||lg.etat!=='ok'||String(lg.ts)!==String(btn.dataset.ts)||!l||String(l.code)!==String(btn.dataset.code)||age>60*60000||(rt0&&(+rt0.ts||0)>=(+lg.ts||0)))return 'La lecture a changé ou est trop vieille : relis les lignes. Rien n\'est envoyé.';
+  return ''}
+function lierRetLignes(n){const voir=document.getElementById('lg-voir'),et=document.getElementById('rt-etat'),el=document.getElementById('lg-etat');
+  const ids=[...(typeof document.querySelectorAll==='function'?document.querySelectorAll('[data-ret]'):[])];
+  let occupe=false;
+  const verrou=()=>{occupe=true;ids.forEach(x=>{x.disabled=true});if(voir)voir.disabled=true};
+  const non=(zone,m)=>{zone.innerHTML=`<span class="chip warn">${esc(m)}</span>`};
+  if(voir)voir.onclick=async()=>{if(occupe||voir.disabled)return;voir.disabled=true;let envoye=false;
+    try{const qui=webQui();if(!qui){el.innerHTML='<span class="chip bad">Demande non envoyée</span> Connecte-toi au tableau en ligne : le robot refuse un clic sans compte.';return}
+      if((await coEtat().catch(()=>'off'))!=='on'){el.innerHTML='<span class="chip bad">Demande non envoyée</span> Le partage des coches n\'est pas actif sur ce PC : le robot ne verrait pas la demande.';return}
+      const m=retCtrl(n);if(m){non(el,m);return}      // juste avant d'écrire
+      NOTE.set('lig:'+n,JSON.stringify({par:qui}));envoye=true;el.innerHTML=ligEtat(n)}finally{if(!envoye)voir.disabled=false}};
+  ids.forEach(btn=>{btn.onclick=async()=>{if(occupe||btn.disabled)return;verrou();let envoye=false;
+    try{let m=retCtrl(n,btn);if(m){non(et,m);return}
+      const lg=ligRes('lig',n),l=lg&&Array.isArray(lg.lignes)?lg.lignes[+btn.dataset.ret]:null;
+      if(!l||l.refus||!/^[A-Za-z]{0,6}\d{3,8}$/.test(String(l.code))||![l.montant,lg.ht,l.ht_apres].every(v=>typeof v==='number'&&isFinite(v))||!(l.ht_apres>0)){et.innerHTML='<span class="chip warn">Ligne non valide : relis les lignes.</span>';return}
+      const qui=webQui();if(!qui){et.innerHTML='<span class="chip bad">Demande non envoyée</span> Connecte-toi au tableau en ligne : le robot refuse un clic sans compte.';return}
+      if((await coEtat().catch(()=>'off'))!=='on'){et.innerHTML='<span class="chip bad">Demande non envoyée</span> Le partage des coches n\'est pas actif sur ce PC : le robot ne verrait pas la demande.';return}
+      if(m=retCtrl(n,btn)){non(et,m);return}
+      if(!confirm(`Retirer la ligne ${l.code} (${eur(l.montant)} HT) de la commande ${n} ?\n\nTotal : ${eur(lg.ht)} → ${eur(l.ht_apres)}.\n${RET_PART}\nSans SMS ni mail demandé par le robot.`))return;
+      if(m=retCtrl(n,btn)){non(et,m);return}      // juste avant d'écrire : un autre onglet a pu écrire pendant la confirmation
+      NOTE.set('ret:'+n,JSON.stringify({code:l.code,montant:l.montant,ht:lg.ht,ht_apres:l.ht_apres,par:qui}));envoye=true;et.innerHTML=retEtat(n)}
+    finally{if(!envoye){occupe=false;ids.forEach(x=>{x.disabled=false});if(voir)voir.disabled=false}}}})}
 function fiche(n){const o=NX[n];if(!o)return;__fi=n;recentAjout(n);const pl=o.pl||{},s=o.sst||{},b=o.bc||{},dvx=o.dv||{},x=Object.assign({},dvx,b,s,pl);
   if(!pl.statut&&!s.statut&&b.nx&&b.nx.statut)x.statut=b.nx.statut;   // 08/12 : annulée : le statut Nexxio, pas celui du journal
   const cout=D.couts&&D.couts[n]!=null?D.couts[n]:null, ht=x.ht!=null&&x.ht!==''?+x.ht:null;
@@ -2428,7 +2520,7 @@ function fiche(n){const o=NX[n];if(!o)return;__fi=n;recentAjout(n);const pl=o.pl
     ${c('Commandée le',fr(s.date||b.jour))}${c('RDV',esc(pl.rdv),'fort')}${c('Rapports',pl.rapports!=null?pl.rapports:'')}
     ${c('Restant à facturer',pl.restant!=null?eur(pl.restant):'','fort')}${c('Facturée le',fr(s.facturee))}${c('Pilote',esc(pl.pilote||x.pilote))}
     ${c('Sous-traitant(s)',s.sst&&Object.keys(s.sst).length?Object.entries(s.sst).map(([k,v])=>esc(k)+' · '+eur(v)).join('<br>'):'')}${c('Délai du BC',fr(b.fin))}${c('Contrôle robot',b.risque?pill(b.risque):'')}</div>
-    ${partZeroBloc(n,s,ht)}${partBloc(n,pl,s,ht)}${dfinBloc(n,pl,s,b)}${affecterBloc(n,pl,s)}${planifBloc(n,pl,s)}${waBloc(n,pl)}${waCreneauBloc(n,pl)}
+    ${partZeroBloc(n,s,ht)}${partBloc(n,pl,s,ht)}${dfinBloc(n,pl,s,b)}${retLignesBloc(n,pl,s,b)}${affecterBloc(n,pl,s)}${planifBloc(n,pl,s)}${waBloc(n,pl)}${waCreneauBloc(n,pl)}
     ${rdvLoc(n,pl)}
     ${(o.ag||[]).length&&!agendaRedit(n,o,pl,s)?`<div class="s ag"><h4>Agenda</h4>${o.ag.sort((a,b)=>a.debut<b.debut?-1:1).map(e=>`<div>${fr(e.debut.slice(0,10))} ${esc(e.debut.slice(11,16))} · <b>${esc(e.equipe)}</b>${e.prix?' · '+eur(e.prix):''}<span class="b2">${esc(e.lieu)}${e.note?' · '+esc(e.note):''}</span></div>`).join('')}</div>`:''}
     ${accesBloc(n)}${occBloc(n)}${iaRatBloc(n)}${lignesBloc(n)}${propBloc(n)}
@@ -2439,7 +2531,7 @@ function fiche(n){const o=NX[n];if(!o)return;__fi=n;recentAjout(n);const pl=o.pl
     ${factBloc(n,pl)}
     ${alliadeBloc(n)}
     <div class="s">${b.pdf?pdfA(b.pdf,'Voir le BC (PDF)')+' · ':''}<a href="https://rmsbatiment.app.nexxio.fr/main/item?order_number=${encodeURIComponent(n)}" target="_blank">Ouvrir dans Nexxio</a>${agendaUrl(n,pl,x)?` · <a class="btn" href="${esc(agendaUrl(n,pl,x))}" target="_blank" title="Ouvre Google Agenda avec l'événement rempli comme le bouton de Nexxio : choisir l'agenda du sous-traitant puis Enregistrer">Ajouter à l'agenda</a>`:''}</div>`;
-  lierRdvLoc(n);lierSuiv(n);lierFact(n);lierProp(n);lierAlliade(n);lierPlanif(n);lierAffecter(n);lierPart(n,ht);lierDfin(n);lierWa(n);lierWac(n);lierBlocBC();
+  lierRdvLoc(n);lierSuiv(n);lierFact(n);lierProp(n);lierAlliade(n);lierPlanif(n);lierAffecter(n);lierPart(n,ht);lierDfin(n);lierRetLignes(n);lierWa(n);lierWac(n);lierBlocBC();
   const f=document.getElementById('fiche');f.hidden=false;enColonnes();document.getElementById('ffermer').onclick=()=>f.hidden=true;f.onclick=e=>{if(e.target===f)f.hidden=true}}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('fiche').hidden=true});
 // 13/11 (J) : même événement que le lien « Ajoutez le à votre agenda Google » de Nexxio (vu sur 5264) : « RMS BATIMENT - <n° BC> »,
@@ -2631,7 +2723,7 @@ function affTechs(){const lim=new Date(Date.now()-90*864e5).toISOString().slice(
    pas F64715 (4029) ; le geste relit tout cela dans Nexxio. Rend '' si le bouton peut s'afficher, sinon la raison (pour les essais). */
 function affRaison(n,pl,s){const st=(pl&&pl.statut)||(s&&s.statut)||'';
   if(st!=='Prise en compte')return 'statut '+st;
-  if(String(n)==='4029')return 'F64715';
+  if(intouch(n,pl,s))return 'F64715';      // 15/12 : liste D.intouchables (n° Nexxio ou n° de BC), F64715 / 4029 par défaut
   if(Object.keys((s&&s.sst)||{}).filter(x=>!/lakchiri|gestion bureau/i.test(x)).length)return 'sous-traitant déjà affecté';
   if((pl&&(pl.rdv||pl.rdv_iso)))return 'RDV';
   if(+((pl&&pl.rapports)||0)>0)return 'rapport';
@@ -2872,9 +2964,12 @@ function trier(tb){const t=TRI[tb.id], th=tb.closest('table').querySelectorAll('
   th.forEach((h,i)=>{h.classList.toggle('tri',!!t&&i===t.c);h.classList.toggle('asc',!!t&&i===t.c&&t.asc)});
   const rows=[...tb.rows].filter(r=>!r.classList.contains('grp')&&!r.querySelector('td.vide'));
   rows.forEach((r,i)=>{if(r.dataset.o0===undefined)r.dataset.o0=i});      // ordre de départ, gardé pour le 3e clic
-  if(!t){if(rows.length>1&&rows.some((r,i)=>+r.dataset.o0!==i)){if(tb._obs)tb._obs.disconnect();rows.sort((a,b)=>a.dataset.o0-b.dataset.o0).forEach(r=>tb.appendChild(r));if(tb._obs){tb._obs.takeRecords();tb._obs.observe(tb,{childList:true})}}return}
+  if(!t){const g=tb._grp;if((rows.length>1&&rows.some((r,i)=>+r.dataset.o0!==i))||g){if(tb._obs)tb._obs.disconnect();rows.sort((a,b)=>a.dataset.o0-b.dataset.o0).forEach(r=>tb.appendChild(r));
+      if(g){tb._grp=null;g.slice().reverse().forEach(x=>{if(x.avant&&x.avant.parentNode===tb)tb.insertBefore(x.el,x.avant);else if(!x.avant)tb.appendChild(x.el)})}   // de la dernière à la première : deux groupes qui se suivent      // 15/12 : les lignes de groupe reviennent au 3e clic
+      if(tb._obs){tb._obs.takeRecords();tb._obs.observe(tb,{childList:true})}}return}
   if(rows.length<2)return;
-  if(tb._obs)tb._obs.disconnect();tb.querySelectorAll('tr.grp').forEach(r=>r.remove());
+  if(tb._obs)tb._obs.disconnect();
+  {const g=[...tb.querySelectorAll('tr.grp')];if(g.length)tb._grp=g.map(el=>({el,avant:el.nextElementSibling}));g.forEach(r=>r.remove())}   // gardés pour le retour à l'ordre d'origine
   rows.sort((a,b)=>{const x=cleTri(a.cells[t.c]),y=cleTri(b.cells[t.c]);if((x==='')!==(y===''))return x===''?1:-1;   // cases vides toujours en bas
     return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),'fr',{numeric:true}))*(t.asc?1:-1)});
   rows.forEach(r=>tb.appendChild(r));if(tb._obs){tb._obs.takeRecords();tb._obs.observe(tb,{childList:true})}}
@@ -3603,8 +3698,8 @@ function vie(){const el=document.getElementById('vie');if(!el)return;
 // 23/11 (J : « accusé de réception des clics ») : chaque clic d'action (Planifier, Valider Extranet, WhatsApp, message au manager) reste « en attente du robot »
 // tant que le résultat (actions_tableau.json, D.actions) n'est pas plus récent que le clic ; rouge au-delà de 30 min
 function clicsAttente(){const el=document.getElementById('clics');if(!el)return;if(!FB){el.innerHTML='';el.className='vie';return}
-  const now=Date.now(),A=D.actions||{},NOMS={plan:'Planifier',aff:'Affecter',part:'Changer la part',dfin:'Date de fin',ext:'Valider Extranet',wa:'WhatsApp',dem:'Message au manager',conf:'Confirmation'},L=[];
-  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),m=/^(plan|aff|part|dfin|ext|wa|mgr:bc|mgr:conf):(.+)$/.exec(k);if(!m)continue;
+  const now=Date.now(),A=D.actions||{},NOMS={plan:'Planifier',aff:'Affecter',part:'Changer la part',dfin:'Date de fin',lig:'Voir les lignes',ret:'Retirer une ligne',ext:'Valider Extranet',wa:'WhatsApp',dem:'Message au manager',conf:'Confirmation'},L=[];
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),m=/^(plan|aff|part|dfin|lig|ret|ext|wa|mgr:bc|mgr:conf):(.+)$/.exec(k);if(!m)continue;
     const v=localStorage.getItem(k),ts=+localStorage.getItem('ts:'+k)||0;if(!v||v==='0'||!ts||now-ts>3*864e5)continue;
     const t=m[1]==='mgr:bc'?'dem':m[1]==='mgr:conf'?'conf':m[1],a=A[(t==='conf'?'dem':t)+':'+m[2]],at=a?(t==='conf'?+a.conf_ts||0:(+a.ts||(a.quand?new Date(a.quand).getTime():0))):0;
     if(a&&at>=ts)continue;L.push({t,n:m[2],min:Math.round((now-ts)/60000)})}}catch(e){}
