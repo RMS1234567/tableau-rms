@@ -1792,7 +1792,7 @@ function planning(){
       +(cm?`<span class="b2" title="${esc(cm)}">« ${esc(cm.slice(0,40))}${cm.length>40?'…':''} »</span>`:'')};
   const topoL=x=>{const g=(D.logements||{})[x.n_nexxio];return g&&g.topo?esc(g.topo):note(x)};
   const aT=aplTri(a,x=>dcmd(x)||jourJ(x));
-  document.getElementById('taplan').innerHTML=aT.length?aT.map((x,i)=>`<tr><td class="nw"><span class="tag" title="Rang : de la plus ancienne saisie à la plus récente">${i+1}.</span> <b>${esc(x.n_nexxio)}</b><span class="b2">${esc(x.n_bc)}</span></td><td>${(o=>`<span class="chip ${o.c}">${esc(o.t)}</span>`)(prochaine(x))}${aplDate(x,{nexxio:DCMD[x.n_nexxio]||'',journal:jourJ(x)},today)}</td><td>${cli(x)}<span class="b2">${esc(x.commune)}</span></td><td class="nw">${loc(x)}</td><td class="motif"><div class="c">${topoL(x)}</div></td><td>${esc((x.pilote||'').split(' ')[0])}${x.sst?`<span class="b2">◉ ${esc(x.sst)}</span>`:propSst(x)}</td><td class="num">${eur(x.ht)}</td><td>${pdfA(x.pdf)}</td></tr>`).join(''):'<tr><td colspan="8" class="vide">Tout est planifié.</td></tr>';
+  document.getElementById('taplan').innerHTML=aT.length?aT.map((x,i)=>`<tr><td class="nw" data-tri="${esc(x.n_nexxio)}"><span class="tag" title="Rang : de la plus ancienne saisie à la plus récente">${i+1}.</span> <b>${esc(x.n_nexxio)}</b><span class="b2">${esc(x.n_bc)}</span></td><td data-tri="${esc(String(dcmd(x)||jourJ(x)||'').replace(/-/g,''))}">${(o=>`<span class="chip ${o.c}">${esc(o.t)}</span>`)(prochaine(x))}${aplDate(x,{nexxio:DCMD[x.n_nexxio]||'',journal:jourJ(x)},today)}</td><td>${cli(x)}<span class="b2">${esc(x.commune)}</span></td><td class="nw">${loc(x)}</td><td class="motif"><div class="c">${topoL(x)}</div></td><td>${esc((x.pilote||'').split(' ')[0])}${x.sst?`<span class="b2">◉ ${esc(x.sst)}</span>`:propSst(x)}</td><td class="num">${eur(x.ht)}</td><td>${pdfA(x.pdf)}</td></tr>`).join(''):'<tr><td colspan="8" class="vide">Tout est planifié.</td></tr>';
   serieVue(aT);
   document.getElementById('ncles').textContent=cles.length?cles.length+' logement(s) · '+new Set(cles.map(agenceDe)).size+' agence(s)':'';
   const kc=cles.filter(cherche);
@@ -2793,28 +2793,36 @@ addEventListener('pointerup',e=>{const a=APPUI;APPUI=null;if(!a||SELM||e.button!
 // 12/11 (J) : chaque tableau se trie en cliquant sur le titre d'une colonne (client, date, montant...) ; 2e clic : sens
 // inverse. Le choix est gardé pour chaque tableau et réappliqué à chaque mise à jour.
 const MOIS={janv:1,fevr:2,mars:3,avr:4,mai:5,juin:6,juil:7,aout:8,sept:9,oct:10,nov:11,dec:12};
-function cleTri(td){const t=(td?td.innerText:'').trim().replace(/\s+/g,' ');let m;
+function cleTri(td){
+  // 15/12 (manager, « À planifier » dans le désordre) : une case peut donner sa clé de tri elle-même (data-tri), sans que le texte (rang, n° de BC) la fausse ; vide = en bas
+  if(td&&td.dataset&&td.dataset.tri!==undefined){const v=td.dataset.tri.trim();return v===''?'':/^-?\d+(\.\d+)?$/.test(v)?parseFloat(v):v.toLowerCase()}
+  const t=(td?td.innerText:'').trim().replace(/\s+/g,' ');let m;
   if(m=t.match(/^(\d{2})\/(\d{2})(?:\/(\d{4}))?/))return +((m[3]||today.slice(0,4))+m[2]+m[1]);
   if(m=t.match(/^(\d{1,2}) ([a-zéû]+)\.? (\d{4})/i)){const k=MOIS[m[2].normalize('NFD').replace(/[^a-z]/gi,'').toLowerCase().slice(0,4)]||MOIS[m[2].normalize('NFD').replace(/[^a-z]/gi,'').toLowerCase().slice(0,3)];if(k)return +(m[3]+String(k).padStart(2,'0')+m[1].padStart(2,'0'))}
   if(m=t.match(/^-?[\d  .]+(?:,\d+)?(?= ?(?:€|j\b|%|$))/))return parseFloat(m[0].replace(/[  .]/g,'').replace(',','.'));
   return t.toLowerCase()}
 const TRI=(()=>{try{return JSON.parse(localStorage.getItem('tri')||'{}')}catch(e){return {}}})();
 const garderTri=()=>{try{localStorage.setItem('tri',JSON.stringify(TRI))}catch(e){}};
+// 15/12 : une seule fois à cette version, le vieux tri gardé de « À planifier » est oublié (il écrasait l'ordre par date de saisie) ; les autres tableaux gardent le leur
+try{if(localStorage.getItem('tri_v')!=='2'){delete TRI.taplan;garderTri();localStorage.setItem('tri_v','2')}}catch(e){}
 function trier(tb){const t=TRI[tb.id], th=tb.closest('table').querySelectorAll('thead th');
   th.forEach((h,i)=>{h.classList.toggle('tri',!!t&&i===t.c);h.classList.toggle('asc',!!t&&i===t.c&&t.asc)});
-  if(!t)return;const rows=[...tb.rows].filter(r=>!r.classList.contains('grp')&&!r.querySelector('td.vide'));if(rows.length<2)return;
+  const rows=[...tb.rows].filter(r=>!r.classList.contains('grp')&&!r.querySelector('td.vide'));
+  rows.forEach((r,i)=>{if(r.dataset.o0===undefined)r.dataset.o0=i});      // ordre de départ, gardé pour le 3e clic
+  if(!t){if(rows.length>1&&rows.some((r,i)=>+r.dataset.o0!==i)){if(tb._obs)tb._obs.disconnect();rows.sort((a,b)=>a.dataset.o0-b.dataset.o0).forEach(r=>tb.appendChild(r));if(tb._obs){tb._obs.takeRecords();tb._obs.observe(tb,{childList:true})}}return}
+  if(rows.length<2)return;
   if(tb._obs)tb._obs.disconnect();tb.querySelectorAll('tr.grp').forEach(r=>r.remove());
   rows.sort((a,b)=>{const x=cleTri(a.cells[t.c]),y=cleTri(b.cells[t.c]);if((x==='')!==(y===''))return x===''?1:-1;   // cases vides toujours en bas
     return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),'fr',{numeric:true}))*(t.asc?1:-1)});
   rows.forEach(r=>tb.appendChild(r));if(tb._obs){tb._obs.takeRecords();tb._obs.observe(tb,{childList:true})}}
 document.querySelectorAll('.wrap table').forEach(tab=>{const tb=tab.querySelector('tbody[id]');if(!tb||tab.querySelector('th[data-k]'))return;
-  tab.querySelectorAll('thead th').forEach((h,i)=>{h.classList.add('triable');h.title='Trier par cette colonne';h.onclick=()=>{const t=TRI[tb.id];
-    TRI[tb.id]=!t||t.c!==i?{c:i,asc:true}:{c:i,asc:!t.asc};garderTri();trier(tb)}});
+  tab.querySelectorAll('thead th').forEach((h,i)=>{h.classList.add('triable');h.title='Trier par cette colonne : 1er clic croissant, 2e décroissant, 3e retour à l\'ordre d\'origine';h.onclick=()=>{const t=TRI[tb.id];
+    if(!t||t.c!==i)TRI[tb.id]={c:i,asc:true};else if(t.asc)TRI[tb.id]={c:i,asc:false};else delete TRI[tb.id];garderTri();trier(tb)}});
   // 12/11 : sur téléphone les titres de colonnes sont cachés (cartes) : menu « Trier par » à la place
   const sel=document.createElement('select');sel.className='trimob';
-  sel.innerHTML='<option value="">Trier par…</option>'+[...tab.querySelectorAll('thead th')].map((h,i)=>h.innerText.trim()?`<option value="${i}|1">${esc(h.innerText.trim())} ↑</option><option value="${i}|0">${esc(h.innerText.trim())} ↓</option>`:'').join('');
+  sel.innerHTML='<option value="">Trier par… (ordre d\'origine)</option>'+[...tab.querySelectorAll('thead th')].map((h,i)=>h.innerText.trim()?`<option value="${i}|1">${esc(h.innerText.trim())} ↑</option><option value="${i}|0">${esc(h.innerText.trim())} ↓</option>`:'').join('');
   const t0=TRI[tb.id];if(t0)sel.value=t0.c+'|'+(t0.asc?1:0);
-  sel.onchange=()=>{if(!sel.value)return;const [c,a]=sel.value.split('|');TRI[tb.id]={c:+c,asc:a==='1'};garderTri();trier(tb)};
+  sel.onchange=()=>{if(!sel.value){delete TRI[tb.id];garderTri();trier(tb);return}const [c,a]=sel.value.split('|');TRI[tb.id]={c:+c,asc:a==='1'};garderTri();trier(tb)};
   tab.closest('.wrap').before(sel);
   tb._obs=new MutationObserver(()=>trier(tb));tb._obs.observe(tb,{childList:true});trier(tb)});
 
