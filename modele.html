@@ -1,6 +1,10 @@
 <!doctype html>
 <html lang="fr" data-nav="haut"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><!--WEB-->
 <title>Bons de commande · RMS BATIMENT</title>
+<script>window.__erreurs=[];window.__blocs=[];   // erreurs non rattrapées et données illisibles ; blocs en panne rattrapés
+/* 16/12 (J : « l'onglet Exploitation est presque vide ») : toute erreur d'affichage est gardée, puis dite à l'écran (garde en fin de page) */
+addEventListener('error',e=>{const m=String(e.message||'');if(m&&!/ResizeObserver|^Script error/.test(m))__erreurs.push(m+(e.lineno?' (ligne '+e.lineno+')':''))});
+{const c=console.error.bind(console);console.error=(...a)=>{__blocs.push(a.map(x=>x&&x.message?x.message:String(x)).join(' '));c(...a)}}</script>
 <script>try{const t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 /* 12/11 (Taste Skill) : identité « pierre et plan » à la place du violet générique : fond pierre, encre chaude, bleu de plan.
@@ -997,7 +1001,13 @@ body.imprime-releve #p-sst #releve th{color:inherit;border-bottom:1px solid var(
     <p class="sub" style="padding-bottom:10px">Le rapport du technicien est arrivé dans Nexxio : la commande peut être facturée. Cocher « Facturé » une fois fait.</p>
     <div class="seg" id="ffact" style="margin:0 0 12px;flex-wrap:wrap;height:auto"></div>
     <div class="wrap" id="fcli" style="margin:0 0 12px"></div>
-    <div class="wrap"><table><thead><tr><th>Nexxio</th><th>N° BC</th><th>Client</th><th>Commune</th><th>Statut</th><th class="num">Rapports</th><th>Rapport reçu le</th><th class="num">Restant à facturer</th><th>PDF</th><th>Facturé</th></tr></thead><tbody id="tfact"></tbody></table></div></section>
+    <div class="wrap"><table><thead><tr><th>Nexxio</th><th>N° BC</th><th>Client</th><th>Commune</th><th>Statut</th><th class="num">Rapports</th><th>Rapport reçu le</th><th class="num">Restant à facturer</th><th>PDF</th><th>Facturé</th></tr></thead><tbody id="tfact"></tbody></table></div>
+    <details class="det" id="dret" style="margin:14px 0 0"><summary>Rapports attendus après le rendez-vous : relancer les équipes · <span class="tag" id="nretard"></span></summary>
+    <p class="sub" style="padding-bottom:10px">Le rendez-vous est passé et aucun rapport n'est arrivé dans Nexxio : relancer l'équipe.</p>
+    <div class="wrap"><table><thead><tr><th>RDV</th><th>Nexxio</th><th>N° BC</th><th>Client</th><th>Commune</th><th>Statut</th><th>Pilote · SST</th><th class="num">HT</th><th>PDF</th></tr></thead><tbody id="tretard"></tbody></table></div>
+    <h3 style="margin:18px 0 8px;font-size:15px">Relances par sous-traitant</h3>
+    <p class="sub" style="padding-bottom:8px">Un message prêt à coller (SMS, WhatsApp ou mail) par sous-traitant, avec ses rapports attendus. Rien n'est envoyé par le robot.</p>
+    <div id="relances"></div></details></section>
   <section class="card vue" data-v="aplan" hidden><h2><span>À planifier : RDV à prendre</span><span class="tag" id="naplan"></span></h2>
     <p class="sub" style="padding-bottom:10px">Prises en compte dans Nexxio, sans rendez-vous. De la plus ancienne saisie à la plus récente (date de la commande dans Nexxio ; sans date, en tête). Les boutons filtrent, ils ne trient pas. Locataire et travaux lus dans le BC : cliquer sur le numéro pour appeler.</p>
     <div class="seg" id="fap" style="margin:0 0 12px;flex-wrap:wrap;height:auto"></div>
@@ -1005,24 +1015,18 @@ body.imprime-releve #p-sst #releve th{color:inherit;border-bottom:1px solid var(
       <p class="sub" style="padding-bottom:6px">Trois sous-traitants probables par commande, pré-remplis seulement dans les cas nets. Vous choisissez et vous cochez : rien n'est écrit dans Nexxio ni dans un agenda, aucun SMS. Votre choix sert aux propositions suivantes. Jours fériés et congés non connus.</p>
       <p class="tag" id="serie-bil" style="margin:0 0 8px"></p>
       <div class="wrap"><table><thead><tr><th>Retenir</th><th>Nexxio · BC</th><th>Client · travaux</th><th>Sous-traitant</th><th>Rendez-vous proposé</th><th>Ce qui manque</th></tr></thead><tbody id="tserie"></tbody></table></div></details>
-    <div class="wrap"><table><thead><tr><th>Nexxio · BC</th><th>Prochaine action</th><th>Client · commune</th><th>Locataire à appeler</th><th>À faire dans le logement</th><th>Pilote · SST</th><th class="num">HT</th><th>PDF</th></tr></thead><tbody id="taplan"></tbody></table></div></section>
-  <section class="card vue" data-v="cles" hidden><h2><span>Clés à récupérer : logements vacants</span><span class="tag" id="ncles"></span></h2>
+    <div class="wrap"><table><thead><tr><th>Nexxio · BC</th><th>Prochaine action</th><th>Client · commune</th><th>Locataire à appeler</th><th>À faire dans le logement</th><th>Pilote · SST</th><th class="num">HT</th><th>PDF</th></tr></thead><tbody id="taplan"></tbody></table></div>
+    <details class="det" id="dcles" style="margin:14px 0 0"><summary>Clés à récupérer (logements vacants) · <span class="tag" id="ncles"></span></summary>
     <p class="tag" style="margin:0 0 10px">Commandes prises en compte, sans RDV, dont le BC dit le logement vacant. Groupées par agence pour une seule tournée. Cocher quand les clés sont récupérées.</p>
     <div style="margin:0 0 10px"><button class="btn" id="copiecles">Copier la tournée (texte)</button> <button class="btn" id="imprcles">Imprimer la tournée</button></div>
-    <div class="wrap"><table><thead><tr><th>Nexxio · BC</th><th>Adresse · logement</th><th>À faire dans le logement</th><th>Pilote · SST</th><th class="num">HT</th><th>Clés</th></tr></thead><tbody id="tcles"></tbody></table></div></section>
+    <div class="wrap"><table><thead><tr><th>Nexxio · BC</th><th>Adresse · logement</th><th>À faire dans le logement</th><th>Pilote · SST</th><th class="num">HT</th><th>Clés</th></tr></thead><tbody id="tcles"></tbody></table></div></details>
+    <div style="margin:12px 0 0"><button class="btn" id="copiedort">Copier la liste de ménage (plus de 3 mois, par client)</button></div></section>
   <section class="card vue" data-v="venir" hidden><h2><span>Planning à venir</span><span class="tag" id="nvenir"></span></h2>
     <div class="wrap"><table><thead><tr><th>RDV</th><th>Nexxio</th><th>N° BC</th><th>Client</th><th>Commune</th><th>Statut</th><th>Pilote · SST</th><th class="num">HT</th><th>PDF</th></tr></thead><tbody id="tvenir"></tbody></table></div></section>
-  <section class="card vue" data-v="retard" hidden><h2><span>RDV passés sans rapport</span><span class="tag" id="nretard"></span></h2>
-    <p class="sub" style="padding-bottom:10px">Le rendez-vous est passé et aucun rapport n'est arrivé dans Nexxio : relancer l'équipe.</p>
-    <div class="wrap"><table><thead><tr><th>RDV</th><th>Nexxio</th><th>N° BC</th><th>Client</th><th>Commune</th><th>Statut</th><th>Pilote · SST</th><th class="num">HT</th><th>PDF</th></tr></thead><tbody id="tretard"></tbody></table></div>
-    <h3 style="margin:18px 0 8px;font-size:15px">Relances par sous-traitant</h3>
-    <p class="sub" style="padding-bottom:8px">Un message prêt à coller (SMS, WhatsApp ou mail) par sous-traitant, avec ses rapports attendus. Rien n'est envoyé par le robot.</p>
-    <div id="relances"></div></section>
   <section class="card vue" data-v="cours" hidden><h2><span>Chantiers en cours</span><span class="tag" id="ncours"></span></h2>
     <div class="wrap"><table><thead><tr><th>Nexxio</th><th>N° BC</th><th>Client</th><th>Commune</th><th class="num">Avancement</th><th>RDV</th><th>Pilote · SST</th><th class="num">HT</th><th>PDF</th></tr></thead><tbody id="tcours"></tbody></table></div></section>
   <section class="card vue" data-v="dort" hidden><h2><span>Commandes qui dorment</span><span class="tag" id="ndort"></span></h2>
     <p class="sub" style="padding-bottom:10px">Prises en compte sans RDV depuis plus de 7 jours, planifiées ou en cours sans rapport 14 jours après le RDV, ou délai de fin du BC dépassé. La plus ancienne en premier : c'est notre retard à résorber.</p>
-    <div style="margin:0 0 10px"><button class="btn" id="copiedort">Copier la liste de ménage (plus de 3 mois, par client)</button></div>
     <div class="wrap"><table><thead><tr><th class="num">Depuis</th><th>Nexxio</th><th>N° BC</th><th>Client</th><th>Commune</th><th>Statut</th><th>Pourquoi</th><th>Pilote · SST</th><th class="num">HT</th></tr></thead><tbody id="tdort"></tbody></table></div></section>
   <section class="card vue" data-v="ext" hidden><h2><span>Extranet Alliade (hors sinistres)</span><span class="tag" id="next"></span></h2>
     <p class="sub" id="ext-aide" style="padding-bottom:10px"></p>
@@ -1099,7 +1103,7 @@ body.imprime-releve #p-sst #releve th{color:inherit;border-bottom:1px solid var(
       <div id="rq-det"></div></section>
   </div>
   <div id="sv-ret" hidden>
-  <h3 class="sv-h">Rapports en retard <a href="#" id="to-retard" class="tag" style="margin-left:8px;font-weight:400">même sujet que Planning › RDV passés sans rapport, ici regroupé par équipe</a></h3>
+  <h3 class="sv-h">Rapports en retard <a href="#" id="to-retard" class="tag" style="margin-left:8px;font-weight:400">même sujet que Planning › À facturer › Rapports attendus, ici regroupé par équipe</a></h3>
     <div class="bar" style="border:1px solid var(--line);border-radius:var(--r);margin-bottom:14px">
       <select id="rt-eq"><option value="">Toutes les équipes</option></select>
       <select id="rt-j"><option value="2">RDV passé depuis plus de 2 jours</option><option value="3" selected>RDV passé depuis plus de 3 jours</option><option value="5">plus de 5 jours</option><option value="7">plus de 7 jours</option><option value="14">plus de 14 jours</option></select>
@@ -1174,6 +1178,9 @@ body.imprime-releve #p-sst #releve th{color:inherit;border-bottom:1px solid var(
 </div></div>
 <script>
 const D=/*DATA*/null;
+/* 16/12 : une source illisible arrivée sous une autre forme qu'une liste arrêtait tout l'affichage : liste vide, et c'est dit */
+for(const k of ['lignes','planning','agenda','factures','rapports','extranet','extranet_factures','sst','annulees','devis','demandes','relances','fnx','rdv_retard','a_planifier','sante','etat_robot'])
+  if((D[k]!=null&&!Array.isArray(D[k]))||(k==='lignes'&&D[k]==null)){(window.__erreurs||[]).push('donnée « '+k+' » illisible');D[k]=[]}
 // 25/11 (J : « données du robot du 09:38 : le PC du bureau n'a rien envoyé depuis ») : sur la page en ligne, les données chargées vieillissent tant que J n'actualise pas (page en arrière-plan ou occupée) ; la fraîcheur du robot se juge sur le dernier envoi connu (tableau/meta), pas sur les données déjà chargées
 var coMetaIso='';function genereLe(){const a=D.genere_iso||'';return coMetaIso>a?coMetaIso:a}
 // 13/11 (J) : version web (page GitHub, compte Microsoft RMS BATIMENT). La page index.html se connecte, lit
@@ -1577,6 +1584,11 @@ document.querySelectorAll('#tcmd th[data-k]').forEach(th=>th.onclick=()=>{st.asc
     <div class="tr">${r.includes('accepter')?'<span class="chip warn">À accepter sur l\'Extranet</span>':''}${r.includes('reprendre')?'<span class="chip bad">À reprendre</span>':''}${r.includes('prendre')?'<span class="chip warn">À prendre en compte</span>':''}${r.includes('delai')?`<span class="chip bad">Délai dépassé le ${fr(l.fin)}</span>`:''}${r.includes('pdf')?'<span class="chip">PDF à joindre</span>':''}${r.includes('rdvnx')?'<span class="chip warn">RDV pris : à mettre dans Nexxio</span>':''}${/RDV à prendre/i.test(l.motif)&&!ARDV(l.n_nexxio)&&!CMDFINIE(l.n_nexxio)?'<span class="chip info">RDV à prendre</span>':''}</div>
     ${msgTexte(l)?`<div class="msg">${msgBloc(l,{sauf:['expliquer','ext','voirbc']})}</div>`:''}</div>
     <div class="ta">${l.n_bc?`<button class="bt" data-blocbc="${esc(l.n_bc)}">Expliquer au manager</button>`:''}${r.includes('accepter')&&/^[A-Za-z]\d{5}$/.test(l.n_bc||'')?extBouton(l.n_bc):''}${l.pdf?`<a class="bt p" href="${encodeURI(l.pdf)}" target="_blank">Voir le BC</a>`:''}${l.n_nexxio?`<a class="bt" href="${NXURL(l.n_nexxio)}" target="_blank">Nexxio ↗</a>`:''}</div></div>`}).join(''):'<div class="vide">Rien en attente. Tout est à jour.</div>';
+  // 16/12 : la vue « Extranet Alliade » est retirée ; une commande « Nouvelle » sans carte ci-dessus (ex. G48086, notée annulée au journal) garde ici son bouton
+  setTimeout(()=>{const seuls=extranetLignes().filter(x=>x.k==='acc'&&/^[A-Za-z]\d{5}$/.test(x.e.numero||'')&&!todo.slice(0,40).some(t=>t.r.includes('accepter')&&t.l.n_bc===x.e.numero));
+    if(!seuls.length)return;const z=document.getElementById('faire'),v=z.querySelector(':scope>.vide');if(v)v.remove();
+    z.insertAdjacentHTML('beforeend',seuls.map(x=>`<div class="tache t-orange"><div class="ti">${IC.orange}</div><div class="tc"><div class="tt"><b>${esc(x.e.numero)}</b><span class="tag">Extranet Alliade</span></div>
+      <div class="ts">Toujours « Nouvelle » sur l'Extranet${x.e.date?', créée le '+fr(x.e.date):''}</div><div class="tr"><span class="chip warn">À accepter sur l'Extranet</span></div></div><div class="ta">${extBouton(x.e.numero)}</div></div>`).join(''))},0);
   document.querySelectorAll('#faire [data-blocbc]').forEach(b=>b.onclick=()=>ficheBC(b.dataset.blocbc));
   document.querySelectorAll('#faire .tache[data-fbc]').forEach(c=>c.onclick=e=>{if(e.target.closest('button,a,.msg,input,label,select,summary'))return;if(c.dataset.fbc)ficheBC(c.dataset.fbc)});   // 24/11 (J : « pourquoi je ne peux pas cliquer sur le BC pour ouvrir la fiche ? »)
 })();
@@ -1763,17 +1775,13 @@ function planning(){
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">${parts.map(p=>`<div style="border-left:3px solid ${p[3]};padding-left:8px"><span class="tag">${p[0]} · ${p[2]} commande(s)</span><div style="font:700 20px/1.2 var(--titre)">${e0(p[1])}</div><small class="tag">${pct(p[1]/tot)} · ${p[4]}</small></div>`).join('')}</div></div>`}
   document.getElementById('ptiles').innerHTML=[
     tb(aF.length,'À facturer',e0(aF.reduce((s,x)=>s+(x.restant||0),0))+' HT, rapport reçu','var(--vert)','fact','grand'),
-    tb(retard.length,'RDV passés sans rapport','À relancer auprès des équipes','var(--rouge)','retard','grand'),
-    tb(aplan.length,'À planifier',e0(aplan.reduce((s,x)=>s+(+(x.restant!=null?x.restant:x.ht)||0),0))+' HT · RDV à prendre','var(--orange)','aplan','grand'),
-    tb(cles.length,'Clés à récupérer',new Set(cles.map(agenceDe)).size+' agence(s) à passer','var(--orange)','cles'),
-    tb(venir.filter(x=>x.rdv_iso.slice(0,10)===today).length,"RDV aujourd'hui",venir.length+' RDV à venir · '+venir.filter(x=>x.rdv_iso.slice(0,10)<=jrs(7)).length+' sur 7 jours','var(--accent)','venir'),
-    tb(cours.length,'En cours',e0(cours.reduce((s,x)=>s+(+(x.restant!=null?x.restant:x.ht)||0),0))+' HT · chantiers commencés','var(--accent)','cours'),
-    tb(dort.length,'Qui dorment',dort.filter(x=>x._j>30).length+' depuis plus de 30 jours','var(--rouge)','dort'),
-    ...((D.extranet||[]).length?[(()=>{const E=extranetLignes(),f=E.filter(x=>x.faire);return tb(f.length,'Extranet Alliade',E.filter(x=>x.k==='liv').length+' à livrer · '+E.filter(x=>x.k==='fact').length+' à facturer','var(--orange)','ext')})()]:[]),
-    (()=>{const X=D.extranet_lmh,E=X?lmhLignes():[];return tb(X?E.filter(x=>x.prog).length:'–','Extranet LMH',X?E.filter(x=>x.prgm).length+' programmés · '+E.filter(x=>x.ecart).length+' écart(s)':'pas encore relu','var(--orange)','lmh')})(),
-    tb((D.agenda||[]).filter(e=>(e.debut||'').slice(0,10)===today).length,'Par équipe',D.agenda_genere?new Set((D.agenda||[]).filter(e=>e.debut>=lundiDe(0)&&e.debut<lundiDe(1)).map(e=>e.equipe)).size+' équipes sur la semaine':'agendas pas encore reliés','var(--accent)','equipe')].join('');
+    tb(aplan.length,'À planifier',e0(aplan.reduce((s,x)=>s+(+(x.restant!=null?x.restant:x.ht)||0),0))+' HT · RDV à prendre','var(--orange)','aplan','grand')].join('');
   document.querySelectorAll('#ptiles .kpi').forEach(b=>b.onclick=()=>{pv=b.dataset.v;store.set('pv',pv);planning();telListe()});
+  // 16/12 (J : « seulement À planifier et À facturer ») : les autres vues restent calculées, cachées ; relances et clés sont repliées dans les deux vues gardées
+  const repli={retard:['fact','dret'],cles:['aplan','dcles']}[pv];
+  if(pv!=='fact'&&pv!=='aplan'){pv=repli?repli[0]:'fact';store.set('pv',pv);document.querySelectorAll('#ptiles .kpi').forEach(b=>b.classList.toggle('on',b.dataset.v===pv))}
   document.querySelectorAll('#p-planning .vue').forEach(sct=>sct.hidden=sct.dataset.v!==pv);
+  if(repli){const d=document.getElementById(repli[1]);if(d){d.open=true;setTimeout(()=>d.scrollIntoView({block:'start'}),600)}}
   document.getElementById('lvoirfact').hidden=pv!=='fact';
   const nb=document.getElementById('nb-pla');nb.hidden=!aF.length;nb.textContent=aF.length;nb.style.background='var(--vert)';
   document.getElementById('nfact').textContent=aF.length?aF.length+' commande(s) · '+e0(aF.reduce((s,x)=>s+(x.restant||0),0))+' HT':'';
@@ -1799,7 +1807,7 @@ function planning(){
     return g.nom?{p:3,t:'Appeler le locataire',c:'info'}:{p:6,t:'Locataire non lu : voir le BC',c:''}};
   const jourJ=x=>(L.find(l=>l.n_nexxio===x.n_nexxio)||{}).jour||'';
   const a=base(fap).filter(cherche).filter(FAP[fap][1]), rt=retard.filter(cherche), v=venir.filter(cherche), co=cours.filter(cherche);
-  document.getElementById('naplan').textContent=(aplan.length?aplan.length+' commande(s)':'')+(vieilles?` · ${vieilles} de plus de 3 mois dans « Qui dorment »`:'');
+  document.getElementById('naplan').textContent=(aplan.length?aplan.length+' commande(s)':'')+(vieilles?` · ${vieilles} de plus de 3 mois (liste de ménage en bas)`:'');
   // J le 12/11 : numéro du locataire (cliquable) et topo des travaux, pour prendre les RDV au téléphone
   const telF=t=>String(t).replace(/\D/g,'').replace(/(\d{2})(?=\d)/g,'$1 ');
   const loc=x=>{const g=(D.logements||{})[x.n_nexxio];if(!g)return '<span class="tag">BC non lu</span>';
@@ -3570,7 +3578,7 @@ function telPage(tb){const lim=tb._lim||PAGE,rows=[...tb.rows],n=rows.length,on=
 document.querySelectorAll('.wrap tbody[id]').forEach(tb=>{new MutationObserver(()=>telPage(tb)).observe(tb,{childList:true});telPage(tb)});
 matchMedia('(max-width:700px)').addEventListener('change',()=>document.querySelectorAll('.wrap tbody[id]').forEach(telPage));
 const onglet=t=>{if(t==='manager'){t='chiffres';CVU='rob'};['exploitation','planning','devis','sst','chiffres','manager'].forEach(k=>document.getElementById('p-'+k).hidden=t!==k);
-  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));store.set('onglet',t);document.body.dataset.onglet=t;ptitre(t);if(t==='chiffres')cvue();if(t==='devis')dvTri();if(t==='planning')ptTri();else{const pp=document.getElementById('p-planning');if(pp)pp.style.paddingBottom=''}};
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));store.set('onglet',t);document.body.dataset.onglet=t;ptitre(t);if(t==='chiffres')cvue();if(t==='devis')dvTri();if(t!=='planning'){const pp=document.getElementById('p-planning');if(pp)pp.style.paddingBottom=''}};
 // 24/11 (J, cases cochées) : Chiffres en trois vues (Résultats, Argent, Robot) ; le compte rendu du Manager est dans « Robot », plus d'onglet Manager
 var CVU=store.get('cv','res');
 function cvue(v){if(v)CVU=v;store.set('cv',CVU);const p=document.getElementById('p-chiffres');if(!p)return;[...p.children].forEach(el=>{if(el.id==='cvues')return;el.style.display=(el.dataset.cvg||'res')===CVU?'':'none'});document.querySelectorAll('#cvues button').forEach(b=>b.classList.toggle('on',b.dataset.v===CVU))}
@@ -4121,10 +4129,10 @@ const OUEST=[
   ['Ce que je dois faire aujourd’hui','Exploitation : les quatre cartes','exploitation'],
   ['Une commande précise (n° Nexxio, n° de BC, adresse, locataire, équipe)','Le champ « Rechercher partout » en haut, puis la fiche','rech'],
   ['BC reçus, rouges et orange, journal, blocages et corrections','Exploitation › Détails','det'],
-  ['Commandes à planifier, rendez-vous passés sans rapport','Planning et facturation › les tuiles du haut','pla:aplan'],
+  ['Commandes à planifier, clés à récupérer','Planning et facturation › À planifier','pla:aplan'],
+  ['Rendez-vous passés sans rapport, relances des équipes','Planning et facturation › À facturer (en bas)','pla:retard'],
   ['Chantiers du jour, relances des bailleurs','Planning et facturation (en tête)','planning'],
   ['Rapports reçus à facturer, factures à relancer','Planning et facturation › À facturer','pla:fact'],
-  ['Commandes de l’Extranet LMH (à programmer, programmées, écarts de RDV)','Planning et facturation › Extranet LMH','pla:lmh'],
   ['Demandes de devis, devis en préparation, envoyés, acceptés','Devis','devis'],
   ['Une équipe : commandes, CA, rapports, prix','Sous-traitants › Par sous-traitant','sst:par'],
   ['Prix payés qui manquent dans l’agenda','Sous-traitants › Prix manquants','sst:prix'],
@@ -4146,14 +4154,9 @@ function epurer(){document.querySelectorAll('#p-devis table').forEach(t=>{const 
   document.querySelectorAll('#sv-prix table').forEach(t=>{const hs=t.tHead?[...t.tHead.rows[0].cells]:[],k=hs.findIndex(h=>/équipe/i.test(h.textContent));if(k<0)return;
     [...t.tBodies[0].rows].forEach(r=>{const c=r.cells[k];if(c&&c.innerHTML.indexOf('<br')>=0){c.innerHTML=c.innerHTML.replace(/<br\s*\/?>/gi,' · ');c.style.whiteSpace='normal'}})})}
 document.querySelectorAll('#p-devis tbody,#sv-prix tbody').forEach(tb=>new MutationObserver(()=>setTimeout(epurer,0)).observe(tb,{childList:true}));setTimeout(epurer,400);
-/* 24/11 (J, cases cochées) : Planning = 5 tuiles visibles + « Autres vues » (RDV aujourd'hui, En cours, Qui dorment, Par équipe) ; Devis : tuile à zéro masquée */
-const PT_PLUS=['venir','cours','dort','equipe'];
-function ptTri(){const box=document.getElementById('ptiles');if(!box)return;const ouv=store.get('ptplus',false);
-  box.querySelectorAll('button[data-v]').forEach(b=>{b.style.display=PT_PLUS.includes(b.dataset.v)&&!ouv&&!b.classList.contains('on')?'none':''});
-  let t=document.getElementById('pt-plus');if(!t){t=document.createElement('button');t.id='pt-plus';t.className='btn';t.style.margin='0 0 12px';box.insertAdjacentElement('afterend',t);t.onclick=()=>{store.set('ptplus',!store.get('ptplus',false));ptTri()}}
-  t.textContent=ouv?'Moins de vues ▾':'Autres vues ▸'}
+/* 24/11 (J, cases cochées) : Devis : tuile à zéro masquée */
 function dvTri(){document.querySelectorAll('#dtiles button[data-v]').forEach(b=>{const n=b.querySelector('b'),z=n&&n.textContent.trim()==='0';b.style.display=z&&!b.classList.contains('on')?'none':''})}
-{const pb=document.getElementById('ptiles'),db=document.getElementById('dtiles');if(pb)new MutationObserver(ptTri).observe(pb,{childList:true});if(db)new MutationObserver(dvTri).observe(db,{childList:true});setTimeout(()=>{ptTri();dvTri()},300)}
+{const db=document.getElementById('dtiles');if(db)new MutationObserver(dvTri).observe(db,{childList:true});setTimeout(dvTri,300)}
 /* 24/11 (J : « bandeaux réduits à un seul ») : un seul bandeau d'état à la fois, le plus important, et seulement s'il y a un problème */
 function unBandeau(){let vu=false;
   [['alerte-co',e=>/rouge|pause|off/.test(e.className)],['vie',e=>/bad/.test(e.className)],['clics',e=>/bad/.test(e.className)],['alerte',e=>true],['alerte-cx',e=>true]].forEach(([id,pb])=>{
@@ -4512,4 +4515,25 @@ const TT=[
   ['Total journal','Toutes les lignes du journal du robot depuis le début, y compris annulations, doublons et compléments.']];
 const poseTT=()=>document.querySelectorAll('#dtiles .kpi,#stiles .kpi,#stats .kpi,#p-chiffres .mois .kpi,#mois .kpi').forEach(k=>{if(k.title)return;const l=((k.querySelector('.l')||{}).innerText||'').trim(),d=TT.find(x=>l.startsWith(x[0]));if(d)k.title=d[1]});
 ['dtiles','stiles','stats','mois'].forEach(id=>{const e=document.getElementById(id);if(e)new MutationObserver(poseTT).observe(e,{childList:true})});setTimeout(poseTT,250);
+</script>
+<script>
+/* 16/12 : l'accueil n'est dessiné qu'à la fin d'un long enchaînement : une erreur avant lui laissait l'onglet Exploitation vide, sans un mot.
+   Script à part : il tourne même si le précédent s'est arrêté. Il redessine l'accueil, sinon montre les 4 chiffres de base, et dit l'erreur. */
+(function(){
+  const a=document.getElementById('acc');if(!a)return;
+  const cartes=()=>a.querySelectorAll('.c-g > .c').length, net=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  if(!cartes()){try{journee()}catch(e){__erreurs.push(e.message||String(e))}}
+  if(!cartes()){let d=null;try{d=D}catch(e){}
+    if(d){const P=Array.isArray(d.planning)?d.planning:[], n=f=>P.filter(f).length;
+      const T=[['À planifier',(d.a_planifier||[]).length],['Planifiées',n(x=>/^Planifié/.test(x.statut||''))],['En cours',n(x=>x.statut==='En cours')],
+        ['Rapport reçu à terminer',n(x=>x.rapports>0&&/^(Prise en compte|Planifié|En cours)/.test(x.statut||''))]];
+      __erreurs.push('accueil non dessiné : chiffres de base ci-dessous, approximatifs');
+      a.innerHTML='<h2>Chiffres de base</h2><div class="c-g">'+T.map(([t,v])=>`<section class="c"><div class="c-t"><h3>${t}</h3></div><div class="c-l"><div class="c-r"><b>${v}</b><span>commande(s)</span></div></div></section>`).join('')+'</div>'}}
+  // bandeau rouge seulement pour une vraie erreur ou un accueil manquant ; un autre bloc en panne : une ligne discrète
+  if(!__erreurs.length&&cartes()){if(__blocs.length){const p=document.createElement('p');p.id='err-bloc';p.className='tag';p.textContent='Un bloc du tableau n’a pas pu s’afficher : '+__blocs[0].slice(0,160);a.parentElement.appendChild(p)}return}
+  const z=document.createElement('div');z.id='err-aff';z.className='alerte-cx';
+  z.innerHTML='<b>Une partie du tableau n’a pas pu s’afficher.</b> Envoyez une photo de ce message au manager.'+[...__erreurs,...__blocs].slice(0,3).map(x=>'<br>'+net(x).slice(0,220)).join('');
+  const r=document.createElement('button');r.className='btn';r.textContent='Recharger';r.onclick=()=>location.reload();z.appendChild(document.createElement('br'));z.appendChild(r);
+  a.parentElement.insertBefore(z,a);
+})();
 </script></body></html>
