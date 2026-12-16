@@ -969,6 +969,7 @@ body.imprime-releve #p-sst #releve th{color:inherit;border-bottom:1px solid var(
   <section class="card" style="margin-bottom:18px"><h2><span>À faire</span><span class="tag" id="nfaire"></span></h2>
     <p class="sub">Ce qui attend une action, le plus urgent en premier.</p><div class="liste" id="faire"></div></section>
   <section class="card" id="suivi" hidden style="margin-bottom:18px"></section>
+  <section class="card" id="relb" hidden style="margin-bottom:18px"></section>
   <section class="card" id="commandes" style="margin-bottom:18px">
     <h2><span>Commandes</span><span class="tag" id="total"></span></h2>
     <div class="bar">
@@ -991,7 +992,6 @@ body.imprime-releve #p-sst #releve th{color:inherit;border-bottom:1px solid var(
 <!-- PLANNING -->
 <div id="p-planning" hidden>
   <section class="card" id="cj" hidden style="margin-bottom:16px"></section>
-  <section class="card" id="relb" hidden style="margin-bottom:18px"></section>
   <p class="maj" id="psuivi"></p>
   <div id="proul" style="margin:0 0 12px"></div>
   <div class="kpis" id="ptiles" style="grid-template-columns:repeat(auto-fit,minmax(128px,1fr))"></div>
@@ -1010,13 +1010,14 @@ body.imprime-releve #p-sst #releve th{color:inherit;border-bottom:1px solid var(
     <div id="relances"></div></details></section>
   <section class="card vue" data-v="aplan" hidden><h2><span>À planifier : RDV à prendre</span><span class="tag" id="naplan"></span></h2>
     <p class="sub" style="padding-bottom:10px">Prises en compte dans Nexxio, sans rendez-vous. De la plus ancienne saisie à la plus récente (date de la commande dans Nexxio ; sans date, en tête). Les boutons filtrent, ils ne trient pas. Locataire et travaux lus dans le BC : cliquer sur le numéro pour appeler.</p>
+    <div class="seg" id="fbai" style="margin:0 0 10px;flex-wrap:wrap;height:auto" aria-label="Filtrer par bailleur"></div>
     <div class="seg" id="fap" style="margin:0 0 12px;flex-wrap:wrap;height:auto"></div>
     <details class="det" id="serie" style="margin:0 0 12px"><summary>Préparer la série (essai : rien ne part) · <span id="nserie"></span></summary>
       <p class="sub" style="padding-bottom:6px">Trois sous-traitants probables par commande, pré-remplis seulement dans les cas nets. Vous choisissez et vous cochez : rien n'est écrit dans Nexxio ni dans un agenda, aucun SMS. Votre choix sert aux propositions suivantes. Jours fériés et congés non connus.</p>
       <p class="tag" id="serie-bil" style="margin:0 0 8px"></p>
       <div class="wrap"><table><thead><tr><th>Retenir</th><th>Nexxio · BC</th><th>Client · travaux</th><th>Sous-traitant</th><th>Rendez-vous proposé</th><th>Ce qui manque</th></tr></thead><tbody id="tserie"></tbody></table></div></details>
     <div class="wrap"><table><thead><tr><th>Nexxio · BC</th><th>Prochaine action</th><th>Client · commune</th><th>Locataire à appeler</th><th>À faire dans le logement</th><th>Pilote · SST</th><th class="num">HT</th><th>PDF</th></tr></thead><tbody id="taplan"></tbody></table></div>
-    <details class="det" id="dcles" style="margin:14px 0 0"><summary>Clés à récupérer (logements vacants) · <span class="tag" id="ncles"></span></summary>
+    <details class="det" id="dcles" hidden style="margin:14px 0 0"><summary>Clés à récupérer (logements vacants) · <span class="tag" id="ncles"></span></summary>
     <p class="tag" style="margin:0 0 10px">Commandes prises en compte, sans RDV, dont le BC dit le logement vacant. Groupées par agence pour une seule tournée. Cocher quand les clés sont récupérées.</p>
     <div style="margin:0 0 10px"><button class="btn" id="copiecles">Copier la tournée (texte)</button> <button class="btn" id="imprcles">Imprimer la tournée</button></div>
     <div class="wrap"><table><thead><tr><th>Nexxio · BC</th><th>Adresse · logement</th><th>À faire dans le logement</th><th>Pilote · SST</th><th class="num">HT</th><th>Clés</th></tr></thead><tbody id="tcles"></tbody></table></div></details>
@@ -1778,8 +1779,9 @@ function planning(){
     tb(aplan.length,'À planifier',e0(aplan.reduce((s,x)=>s+(+(x.restant!=null?x.restant:x.ht)||0),0))+' HT · RDV à prendre','var(--orange)','aplan','grand')].join('');
   document.querySelectorAll('#ptiles .kpi').forEach(b=>b.onclick=()=>{pv=b.dataset.v;store.set('pv',pv);planning();telListe()});
   // 16/12 (J : « seulement À planifier et À facturer ») : les autres vues restent calculées, cachées ; relances et clés sont repliées dans les deux vues gardées
-  const repli={retard:['fact','dret'],cles:['aplan','dcles']}[pv];
+  const repli={retard:['fact','dret'],cles:['aplan']}[pv];
   if(pv!=='fact'&&pv!=='aplan'){pv=repli?repli[0]:'fact';store.set('pv',pv);document.querySelectorAll('#ptiles .kpi').forEach(b=>b.classList.toggle('on',b.dataset.v===pv))}
+  try{sessionStorage.setItem('pv',pv)}catch(e){}
   document.querySelectorAll('#p-planning .vue').forEach(sct=>sct.hidden=sct.dataset.v!==pv);
   if(repli){const d=document.getElementById(repli[1]);if(d){d.open=true;setTimeout(()=>d.scrollIntoView({block:'start'}),600)}}
   document.getElementById('lvoirfact').hidden=pv!=='fact';
@@ -1794,7 +1796,14 @@ function planning(){
     epuise:['3 appels sans RDV',x=>etatAppels(x.n_nexxio).epuise],rdv:['RDV pris (à mettre dans Nexxio)',x=>etatAppels(x.n_nexxio).rdv],
     vacants:['Logements vacants',x=>(LOGS[x.n_nexxio]||{}).vacant]};
   let fap=store.get('fap','tous');if(!FAP[fap])fap='tous';
-  const base=k=>k==='rdv'?(D.planning||[]).filter(x=>RDVNOTER(x.n_nexxio)):aplan;   // 08/12 : même liste que le compteur de l'accueil
+  const base0=k=>k==='rdv'?(D.planning||[]).filter(x=>RDVNOTER(x.n_nexxio)):aplan;   // 08/12 : même liste que le compteur de l'accueil
+  // 16/12 (J : « je cherche par bailleur ») : filtre en tête ; il ne dure que la visite, pour ne pas cacher des commandes au retour
+  const BAI={'':'Tous',GLH:'GLH',LMH:'LMH',INLI:"IN'LI",ALLIADE:'Alliade'}, duBai=(x,k)=>!k||(k==='autres'?!CONNUS.includes(cleCli(x)):cleCli(x)===k);
+  if(base0(fap).some(x=>duBai(x,'autres')))BAI.autres='Autres';
+  if(!(FBAI in BAI))FBAI='';
+  document.getElementById('fbai').innerHTML=Object.entries(BAI).map(([k,t])=>`<button class="${k===FBAI?'on':''}" data-fbai="${k}">${t} <b>${base0(fap).filter(FAP[fap][1]).filter(x=>duBai(x,k)).length}</b></button>`).join('');
+  document.querySelectorAll('#fbai [data-fbai]').forEach(b=>b.onclick=()=>{FBAI=b.dataset.fbai;planning()});
+  const base=k=>base0(k).filter(x=>duBai(x,FBAI));
   document.getElementById('fap').innerHTML=Object.entries(FAP).map(([k,[t,f]])=>`<button class="${k===fap?'on':''}" data-fap="${k}">${t} <b>${base(k).filter(f).length}</b></button>`).join('');
   document.querySelectorAll('#fap [data-fap]').forEach(b=>b.onclick=()=>{store.set('fap',b.dataset.fap);planning()});
   // 13/11 (J) : « j'arrive pas bien à voir quelle commande je dois planifier ». Chaque ligne dit la prochaine action ; la
@@ -1821,7 +1830,7 @@ function planning(){
       +(cm?`<span class="b2" title="${esc(cm)}">« ${esc(cm.slice(0,40))}${cm.length>40?'…':''} »</span>`:'')};
   const topoL=x=>{const g=(D.logements||{})[x.n_nexxio];return g&&g.topo?esc(g.topo):note(x)};
   const aT=aplTri(a,x=>dcmd(x)||jourJ(x));
-  document.getElementById('taplan').innerHTML=aT.length?aT.map((x,i)=>`<tr><td class="nw" data-tri="${esc(x.n_nexxio)}"><span class="tag" title="Rang : de la plus ancienne saisie à la plus récente">${i+1}.</span> <b>${esc(x.n_nexxio)}</b>${nxMarque(x.n_nexxio)}<span class="b2">${esc(x.n_bc)}</span></td><td data-tri="${esc(String(dcmd(x)||jourJ(x)||'').replace(/-/g,''))}">${(o=>`<span class="chip ${o.c}">${esc(o.t)}</span>`)(prochaine(x))}${aplDate(x,{nexxio:DCMD[x.n_nexxio]||'',journal:jourJ(x)},today)}</td><td>${cli(x)}<span class="b2">${esc(x.commune)}</span></td><td class="nw">${loc(x)}</td><td class="motif"><div class="c">${topoL(x)}</div></td><td>${esc((x.pilote||'').split(' ')[0])}${x.sst?`<span class="b2">◉ ${esc(x.sst)}</span>`:propSst(x)}</td><td class="num">${eur(x.ht)}</td><td>${pdfA(x.pdf)}</td></tr>`).join(''):'<tr><td colspan="8" class="vide">Tout est planifié.</td></tr>';
+  document.getElementById('taplan').innerHTML=aT.length?aT.map((x,i)=>`<tr><td class="nw" data-tri="${esc(x.n_nexxio)}"><span class="tag" title="Rang : de la plus ancienne saisie à la plus récente">${i+1}.</span> <b>${esc(x.n_nexxio)}</b>${nxMarque(x.n_nexxio)}<span class="b2">${esc(x.n_bc)}</span></td><td data-tri="${esc(String(dcmd(x)||jourJ(x)||'').replace(/-/g,''))}">${(o=>`<span class="chip ${o.c}">${esc(o.t)}</span>`)(prochaine(x))}${(LOGS[x.n_nexxio]||{}).vacant?`<label class="b2" onclick="event.stopPropagation()"><input type="checkbox" data-cles="${esc(x.n_nexxio)}"${CLES.get(x.n_nexxio)?' checked':''}> clés récupérées</label>`:''}${aplDate(x,{nexxio:DCMD[x.n_nexxio]||'',journal:jourJ(x)},today)}</td><td>${cli(x)}<span class="b2">${esc(x.commune)}</span></td><td class="nw">${loc(x)}</td><td class="motif"><div class="c">${topoL(x)}</div></td><td>${esc((x.pilote||'').split(' ')[0])}${x.sst?`<span class="b2">◉ ${esc(x.sst)}</span>`:propSst(x)}</td><td class="num">${eur(x.ht)}</td><td>${pdfA(x.pdf)}</td></tr>`).join(''):'<tr><td colspan="8" class="vide">'+(FBAI&&aplan.length?'Aucune commande à planifier pour ce bailleur avec ces filtres.':'Tout est planifié.')+'</td></tr>';
   serieVue(aT);
   document.getElementById('ncles').textContent=cles.length?cles.length+' logement(s) · '+new Set(cles.map(agenceDe)).size+' agence(s)':'';
   const kc=cles.filter(cherche);
@@ -1966,7 +1975,8 @@ function extranetVue(){
   document.querySelectorAll('#text tr[data-n]').forEach(tr=>tr.onclick=e=>{if(e.target.closest('button,.extv'))return;fiche(tr.dataset.n)});   // 14/11 : le bouton « Valider » n'ouvre pas la fiche
   store.set('extf',f);
 }
-let pv=store.get('pv','fact');
+let pv=(()=>{try{return sessionStorage.getItem('pv')||'fact'}catch(e){return 'fact'}})();   // 16/12 (J) : « À facturer » à l'ouverture ; le choix ne dure que la visite
+var FBAI='';
 document.getElementById('ext-f').value=store.get('extf','');document.getElementById('ext-f').onchange=extranetVue;
 document.getElementById('lmh-f').onchange=lmhVue;
 document.getElementById('qp').value=store.get('qp','');
@@ -3736,7 +3746,7 @@ function nxMarque(n){return FB?.interventions&&n?'<span class="b2" data-nx-direc
 function nxInstaller(source){
   const zone=document.getElementById('nx-direct'),titre=document.getElementById('nx-heure'),
     filtre=document.getElementById('nx-filtre'),corps=document.getElementById('nx-corps');
-  zone.hidden=false;
+  // 16/12 (J) : la barre reste cachée ; elle ne sert plus qu'à suivre l'heure de la lecture, écrite sur chaque commande
   let erreur=false;
   function horloge(){
     const retard=erreur||!nxDernier||Date.now()-nxDernier.debut>240000;
@@ -4098,7 +4108,7 @@ function accueil(){const el=document.getElementById('acc');if(!el)return;
     return L2}
   const ouvre=k=>{if(NX[k])fiche(k);else ficheBC(k)};
   const va=f=>{const g=f.go;
-    if(f.titre==='Relances des bailleurs'){onglet('planning');setTimeout(()=>{const x=document.getElementById('relb');if(x)x.scrollIntoView({behavior:'smooth'})},50);return}
+    if(f.titre==='Relances des bailleurs'){allerA('det');setTimeout(()=>{const x=document.getElementById('relb');if(x)x.scrollIntoView({behavior:'smooth'})},50);return}
     if(g==='faire'||f.titre==='À suivre'){const d=document.getElementById('det');if(d)d.open=true;const x=document.getElementById(g==='faire'?'faire':'suivi');if(x)x.scrollIntoView({behavior:'smooth'});return}
     if(g==='rel'){onglet('sst');svue='rel';svues();const sp=document.querySelector('#per-rl select');if(sp){sp.value='mp';sp.onchange()}window.scrollTo(0,0);return}
     if(g==='relf'){onglet('planning');actionsFact();const e=document.getElementById('frel');if(e){e.classList.remove('ferme');e.scrollIntoView({behavior:'smooth'})}return}
@@ -4129,9 +4139,10 @@ const OUEST=[
   ['Ce que je dois faire aujourd’hui','Exploitation : les quatre cartes','exploitation'],
   ['Une commande précise (n° Nexxio, n° de BC, adresse, locataire, équipe)','Le champ « Rechercher partout » en haut, puis la fiche','rech'],
   ['BC reçus, rouges et orange, journal, blocages et corrections','Exploitation › Détails','det'],
-  ['Commandes à planifier, clés à récupérer','Planning et facturation › À planifier','pla:aplan'],
+  ['Commandes à planifier','Planning et facturation › À planifier','pla:aplan'],
   ['Rendez-vous passés sans rapport, relances des équipes','Planning et facturation › À facturer (en bas)','pla:retard'],
-  ['Chantiers du jour, relances des bailleurs','Planning et facturation (en tête)','planning'],
+  ['Chantiers du jour','Planning et facturation (en tête)','planning'],
+  ['Relances des bailleurs','Exploitation › Détails','det'],
   ['Rapports reçus à facturer, factures à relancer','Planning et facturation › À facturer','pla:fact'],
   ['Demandes de devis, devis en préparation, envoyés, acceptés','Devis','devis'],
   ['Une équipe : commandes, CA, rapports, prix','Sous-traitants › Par sous-traitant','sst:par'],
@@ -4256,7 +4267,7 @@ function journee0(){
     etape(termF.length,'Terminées, pas encore facturées',`${e0(termF.reduce((t,x)=>t+(x.restant||0),0))} HT : commandes terminées ou réceptionnées à facturer`,termF.slice(0,6).map(x=>li(x.n_nexxio,`${esc(x.commune||'')} · ${e0(x.restant)} · ${esc(x.statut)}`)),'Voir à facturer','relf'),
     etape(suivA.length,'À suivre',`${suivA.filter(suivEchu).length} à regarder maintenant · les autres sont mises de côté avec leur raison`,suivA.map(o=>li(o.n,`${esc(String(o.txt||'').slice(0,80))}${o.d?' · le '+fr(o.d):''}`)),'',''),
     etape(propA.length,'Corrections à valider','Le robot propose une correction sur une commande déjà planifiée ou avec un sous-traitant : ouvrir la fiche et cliquer sur le bouton de la proposition',propA.map(n=>li(n,`${esc(PROPS[n].n_bc||'')} · ${esc(propDetail(PROPS[n]).slice(0,90))}`)),'',''),
-    etape(relA.length,'Relances des bailleurs','Un bailleur a relancé une commande : répondre, puis cocher « traité » dans la section Relances des bailleurs, plus haut',relA.map(r=>li(r.n_nexxio||r.n_bc,`${esc(r.n_bc)} · ${esc(r.message||'')}`)),'',''),
+    etape(relA.length,'Relances des bailleurs','Un bailleur a relancé une commande : répondre, puis cocher « traité » dans Exploitation › Détails › Relances des bailleurs',relA.map(r=>li(r.n_nexxio||r.n_bc,`${esc(r.n_bc)} · ${esc(r.message||'')}`)),'',''),
     etape(rel.length,'Relevés du mois à envoyer',`Début de mois : le relevé du mois ${/^[aeiouyàâéèêîïôûh]/i.test(nomMois(ymPrec))?'d’':'de '}${nomMois(ymPrec)} de chaque sous-traitant, pour qu'il établisse sa facture ; cocher « envoyé » une fois fait`,rel,'Voir les relevés','rel'),
     etape(PLN.length,'Commandes à planifier',`${occ.length} locataire(s) à appeler · ${vac.length} logement(s) vacant(s), clés à récupérer`,l1,'Voir À planifier','aplan'),
     // 01/12 (J) : comptées à part, pour que « à planifier » dise le même nombre partout
@@ -4282,7 +4293,7 @@ function journee0(){
   document.querySelectorAll('#journee .jrow').forEach(r=>{r.style.cursor='pointer';r.onclick=e=>{if(e.target.closest('button,a,input,label,li[data-fiche]'))return;
     const b=r.querySelector('[data-go]');if(b){b.click();return}
     const t=(r.querySelector('.jt')||{}).textContent||'';
-    if(/relances des bailleurs/i.test(t)){const x=document.getElementById('relb');if(x)x.scrollIntoView({behavior:'smooth'});return}
+    if(/relances des bailleurs/i.test(t)){allerA('det');const x=document.getElementById('relb');if(x)x.scrollIntoView({behavior:'smooth'});return}
     if(/à suivre/i.test(t)){const x=document.getElementById('suivi');if(x)x.scrollIntoView({behavior:'smooth'});return}
     const li=r.querySelector('li[data-fiche]');if(li)li.click()}});
   // 20/11 : bande « À surveiller » : ce que seule « Ma journée » montrait (le reste existe déjà dans les trois colonnes, la trésorerie, les relances et À suivre)
