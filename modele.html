@@ -1429,7 +1429,8 @@ arretVue();setInterval(arretVue,60000);
 // 12/11 (J) : une connexion qui tombe (Extranet refusé de 9 h 25 à 16 h) ne se voyait que dans le log du robot
 (function(){
   const QUOI={'Extranet Alliade':'relancer CONNEXION EXTRANET.bat sur le PC du robot','Boîtes mail':'vérifier Outlook sur le PC du robot, ou relancer CONNEXION GRAPH.bat',
-    'Contrôle IA':'clé API à vérifier (uv run agent_bc_sdk.py --cle) ; en attendant, aucune commande n\'est prise en compte seule'};
+    // 22/12 : la clé n'est plus accusée quand c'est le crédit ou Claude qui ne répond pas
+    'Contrôle IA':(/clé/.test(((D.connexions||{})['Contrôle IA']||{}).erreur||'')?'clé API à vérifier (uv run agent_bc_sdk.py --cle) ; ':'')+'en attendant, aucune commande n\'est prise en compte seule'};
   const a=Object.entries(D.connexions||{}).map(([n,x])=>`<b>${esc(n)}</b> en panne depuis le ${esc(fr((x.depuis||'').slice(0,10)))} à ${esc((x.depuis||'').slice(11,16))} <span title="${esc(x.erreur||'')}">(${esc(x.raison||clairErr(x.erreur||''))})</span>${x.raison?'':' : '+esc(QUOI[n]||'à vérifier')}.`);
   const s=D.suivi_genere?new Date(D.suivi_genere):null, now=new Date(), h=now.getHours(), j=now.getDay();
   // 11/12 : « vivant » n'est pas « qui travaille » ; en haut de l'accueil
