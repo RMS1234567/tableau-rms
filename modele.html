@@ -2583,6 +2583,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementB
    fait les gestes dans Nexxio (pilote, sous-traitant, RDV, SMS / mail, Planifier), relit, et écrit le résultat
    (D.actions). Écrans relevés sur la commande test 5274. Un clic = cette commande seulement. */
 const ANN={morning:'Matin','afternoon':'Après-midi',all_day:'Journée entière','exact schedule':'Horaire exact'};
+// 22/12 : un refus de Flux n'a rien fait dans Nexxio : l'ancien tableau montre ce qu'il y avait avant lui
+const planRes=n=>{const a=(D.actions||{})['plan:'+n];return a&&a.avant_refus&&a.avant_refus.etat?a.avant_refus:a};
 const planDem=n=>{try{const v=NOTE.get('plan:'+n);return v?JSON.parse(v):null}catch(e){return null}};
 /* J le 08/12 : « aller à l'essentiel » : une réussite tient en une ligne, le texte complet du robot est replié (« détail ») ;
    un échec ou un geste à moitié garde son texte entier. Affichage seulement : rien n'est changé dans les notes du robot. */
@@ -2614,7 +2616,7 @@ function agendaRedit(n,o,pl,s){const a=o.ag||[];if(a.length!==1||!pl.rdv_iso)ret
   if(e.prix&&+e.prix!==+s.sst[noms[0]]&&+e.prix!==+((D.couts||{})[n]))return false;
   return !ecartsAgenda().some(x=>x.n===n)}
 function planEtat(n){const d=planDem(n), a=(D.actions||{})['plan:'+n], ts=+(()=>{try{return localStorage.getItem('ts:plan:'+n)}catch(e){return 0}})()||0;
-  const res=a&&(!d||a.ts>=ts)?a:null;
+  const res=a&&(!d||a.ts>=ts)?planRes(n):null;
   if(d&&!res)return `<span class="chip info">Demande envoyée</span> RDV le ${fr(d.d)} à ${esc(d.h)}${d.sst?' · '+esc(d.sst):''}${ANN[d.a]?' · annoncé : '+ANN[d.a].toLowerCase():''}${d.sms?' · SMS au locataire':''}${d.mail?' · mail au gestionnaire':''}<span class="b2">Le robot la fait à son prochain passage (toutes les 10 minutes), puis le résultat s'affiche ici. <a href="#" id="pf-annuler">Annuler la demande</a></span>`;
   if(res&&res.etat==='en cours')return '<span class="chip info">En cours</span> <span class="tag">le robot planifie ; si cela reste ainsi plus de 30 min : vérifier le RDV dans Nexxio avant de recliquer</span>';
   if(res&&res.etat==='incertain')return `<span class="chip warn">À vérifier</span> ${esc(res.message)}`;   // 22/12 : le robot relit Nexxio, jamais « Non fait »
@@ -2684,7 +2686,7 @@ function lierFact(n){const b=document.getElementById('fact-copie');if(!b)return;
    confirmation. L'échec précédent est rappelé : une même cause ne se répète plus sans que J la voie. */
 function planControle(n,f){
   const g=(D.logements||{})[n], ok=[], att=[];
-  const a=(D.actions||{})['plan:'+n];
+  const a=planRes(n);
   if(a&&a.etat==='erreur')att.push(`dernier essai non fait${(+a.echecs||1)>1?' ('+a.echecs+' échecs de suite)':''} : ${clairErr(a.message)}`);
   // 01/12 : la fiche Nexxio dit aussi si l'occupant a un portable (« oui / non / sans ligne », jamais le numéro)
   const nx=((D.sst||[]).find(x=>x.n_nexxio===n)||{}).occ_tel||'', nxNon=nx==='non'||nx==='sans ligne';
@@ -2706,7 +2708,7 @@ function planControle(n,f){
 // manager (14/12) : RDV passé pendant l'attente du clic : ni l'annonce ni « C'est corrigé » ne le rendent possible, seulement une autre date ou heure
 const planPerime=a=>!!a&&a.cause==='date'&&/dépassé pendant l'attente/.test(a.message||'');
 function planBloque(n,f){
-  const a=(D.actions||{})['plan:'+n];if(!a||a.etat!=='erreur'||f.fait)return '';
+  const a=planRes(n);if(!a||a.etat!=='erreur'||f.fait)return '';
   const d=a.demande||{}, meme=k=>String(f[k]||'').toLowerCase()===String(d[k]||'').toLowerCase();
   if(a.cause==='nexxio')return 'à vérifier ou corriger dans Nexxio d\'abord';
   if(a.cause==='sst'&&meme('sst'))return 'même sous-traitant que l\'essai refusé';
@@ -2728,7 +2730,7 @@ function planifBloc(n,pl,s){const st=(pl&&pl.statut)||'';
       <label>Sous-traitant<input id="pf-s" list="pf-l" value="${esc(act[0]||'')}" placeholder="${act.length?'':'nom comme dans Nexxio'}"><datalist id="pf-l">${noms.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></label></div>
     <div class="pf"><label class="ck"><input type="checkbox" id="pf-sms" ${occ?'checked':''}> SMS de confirmation au locataire${occ?'':' (logement vacant ou locataire non lu)'}</label>
       <label class="ck"><input type="checkbox" id="pf-mail"> Mail de confirmation au gestionnaire</label>
-      <button class="btn prim" id="pf-go">${((D.actions||{})['plan:'+n]||{}).etat==='erreur'?'Réessayer':re?'Re-planifier':'Planifier'}</button></div>
+      <button class="btn prim" id="pf-go">${(planRes(n)||{}).etat==='erreur'?'Réessayer':re?'Re-planifier':'Planifier'}</button></div>
     <div id="pf-bloc" hidden style="margin-top:8px"><span class="chip warn">Réessayer en attente</span> <span id="pf-pourquoi"></span>
       <label class="ck"><input type="checkbox" id="pf-fait"> C'est corrigé, je réessaie</label></div>
     <div id="pf-ctl" style="margin-top:8px"></div><div id="pf-etat" style="margin-top:8px">${planEtat(n)}</div></div>`}
@@ -2737,7 +2739,7 @@ function lierPlanif(n){const go=document.getElementById('pf-go');if(!go)return;c
     noms:[...document.querySelectorAll('#pf-l option')].map(o=>o.value)});
   const bloque=()=>{const v=i=>document.getElementById(i), r=planBloque(n,{...lireForm(),h:v('pf-h').value,a:v('pf-a').value}), coche=v('pf-fait').checked;
     v('pf-bloc').hidden=!r;v('pf-pourquoi').textContent=r?r+'.':'';
-    const per=planPerime((D.actions||{})['plan:'+n]);v('pf-fait').parentElement.style.display=per?'none':'';go.disabled=!!r&&(!coche||per)};
+    const per=planPerime(planRes(n));v('pf-fait').parentElement.style.display=per?'none':'';go.disabled=!!r&&(!coche||per)};
   const controle=()=>planControle(n,lireForm()), montre=()=>{const z=document.getElementById('pf-ctl');if(z)z.innerHTML=planControleHtml(controle());bloque()};
   ['pf-h','pf-a','pf-fait'].forEach(i=>{const e=document.getElementById(i);e.addEventListener('input',bloque);e.addEventListener('change',bloque)});
   ['pf-d','pf-s','pf-sms'].forEach(i=>{const e=document.getElementById(i);e.addEventListener('input',montre);e.addEventListener('change',montre)});montre();
