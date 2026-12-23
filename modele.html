@@ -1231,7 +1231,8 @@ const PAY=flag('pay:'), BAP=flag('bap:'), VIEUX=flag('vieille:');   // 19/11 (J,
    // 13/11 (J) : facture de sous-traitant payée (bon à payer), clé = nom du fichier de la facture   // env: rapport envoyé au bailleur (12/11)
 // 12/11 (J) : aussi les commentaires (« com: ») et les tentatives d'appel au locataire (« app: »), partagés de la même façon
 // « imp: » (cases d'impression retirées le 02/12) reste partagé : les coches déjà écrites ne sont pas effacées
-const CO_P=['imp:','ok:','fact:','annul:','dev:','cles:','env:','com:','app:','pay:','bap:','plan:','aff:','part:','dfin:','lig:','ret:','ext:','wa:','wam:','wac:','mgr:','mnom:','prop:','suiv:','vue:','diag:','clicpb:','serie:','tel:','dvbc:','ali:','vieille:'], CO_TXT=['dvbc:','ali:','com:','app:','serie:','plan:','aff:','part:','dfin:','lig:','ret:','ext:','wa:','wam:','wac:','mgr:','mnom:','suiv:','vue:','diag:','clicpb:','tel:'];   // mgr: question au manager (16/11)   // wam: WhatsApp ouvert à la main (15/11 soir)   // wa: WhatsApp RDV (15/11)   // plan: demande de planification (13/11)
+// 23/12 (audit) : « arret: » manquait ici : le clic « Arrêt d'urgence » n'était jamais envoyé au robot (la page disait « Demande envoyée »)
+const CO_P=['imp:','arret:','ok:','fact:','annul:','dev:','cles:','env:','com:','app:','pay:','bap:','plan:','aff:','part:','dfin:','lig:','ret:','ext:','wa:','wam:','wac:','mgr:','mnom:','prop:','suiv:','vue:','diag:','clicpb:','serie:','tel:','dvbc:','ali:','vieille:'], CO_TXT=['arret:','dvbc:','ali:','com:','app:','serie:','plan:','aff:','part:','dfin:','lig:','ret:','ext:','wa:','wam:','wac:','mgr:','mnom:','suiv:','vue:','diag:','clicpb:','tel:'];   // mgr: question au manager (16/11)   // wam: WhatsApp ouvert à la main (15/11 soir)   // wa: WhatsApp RDV (15/11)   // plan: demande de planification (13/11)
 const NOTE={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},
   set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k);localStorage.setItem('ts:'+k,Date.now())}catch(e){}coSave(k)}};
 // 02/12 (J : « lorsqu'on clique sur ouvrir dans WhatsApp ça nous amène au bon numéro du sous-traitant et on a juste à leur
@@ -1412,19 +1413,25 @@ function arretVue(){
   const z=document.getElementById('arret-zone');if(!z)return;majEstJ();
   const u=D.arret_urgence||{pose:false},h=u.depuis||'',estJ=ESTJ;
   const dit=k=>{const a=(D.actions||{})[k]||{},t=+(()=>{try{return localStorage.getItem('ts:'+k)}catch(e){return 0}})()||0;
-    if(t&&Date.now()-t<10*60000&&!(a.ts&&+a.ts>=t))return '<span class="tag">demande envoyée, le robot la traite en 1 à 2 min</span>';
-    return a.message?`<span class="chip ${/^ok/i.test(a.etat||'')?'ok':'bad'}">${esc(a.etat||'')}</span> <span class="tag">${esc(a.message)}</span>`:''};
+    // 23/12 (audit) : jamais « envoyée » avant que l'envoi ait réussi, et une demande sans réponse se voit (24 h)
+    if(t&&!(a.ts&&+a.ts>=t)){const m=Math.floor((Date.now()-t)/60000);
+      if((coSale&&coSale.has(k))||(coVol&&coVol.has(k)))return '<span class="chip bad">demande pas encore envoyée au robot</span>';
+      if(m<10)return `<span class="tag">demande envoyée, le robot la traite ${k==='arret:poser'?'en 1 à 2 min':'dès la fin de son passage'}</span>`;
+      if(m<1440)return `<span class="chip bad">pas de réponse du robot visible ici depuis ${m} min</span> <span class="tag">actualiser la page ; sinon recliquer, ou passer par le fichier d'arrêt d'urgence du dossier ROBOT BC</span>`}
+    // gardien (23/12) : un « ok » se voit déjà (bandeau affiché ou parti) ; resté après la levée, « arrêt posé » trompait. Un refus : 24 h
+    return a.message&&!/^ok/i.test(a.etat||'')&&Date.now()-(+a.ts||0)<864e5?`<span class="chip bad">${esc(a.etat||'')}</span> <span class="tag">${esc(a.message)}</span>`:''};
   z.innerHTML=(u.pose?`<div class="arret-bandeau" role="alert">Arrêt d'urgence posé le ${h.slice(8,10)}/${h.slice(5,7)} à ${h.slice(11,16)} (par ${esc(u.par||'?')}) : le robot ne fait plus aucun geste (Nexxio, Extranets, agendas). Il continue de lire les mails, Nexxio et les Extranets. Les demandes et les clics du tableau attendent la levée. Seul J peut le lever.</div>`:'')
    +'<div class="arret-ligne">'+(u.pose
      ?(estJ?'<button class="btn arret" id="arret-lever">Lever l\'arrêt</button>':'<span class="tag">Seul J peut lever l\'arrêt (page en ligne, son compte), ou en effaçant le fichier d\'arrêt d\'urgence du dossier ROBOT BC.</span>')+dit('arret:lever')
      :'<button class="btn arret" id="arret-poser">Arrêt d\'urgence</button>'+dit('arret:poser'))+'</div>'}
 document.addEventListener('click',e=>{
   const p=e.target.closest('#arret-poser'),l=e.target.closest('#arret-lever');if(!p&&!l)return;
+  if(!FB){alert('Page locale : ce clic n\'est PAS transmis au robot. Ouvre le tableau en ligne, ou passe par le fichier d\'arrêt d\'urgence du dossier ROBOT BC.');return}
   if(p){if(!confirm('Arrêt d\'urgence : le robot ne fera plus aucun geste dans Nexxio, les Extranets et les agendas (il continue de lire). Seul J pourra le lever. Poser l\'arrêt ?'))return;
     try{localStorage.setItem('ts:arret:poser',Date.now())}catch(x){}NOTE.set('arret:poser',JSON.stringify({q:Date.now(),par:WEB?webQui():''}))}
   else{if((prompt('Lever l\'arrêt d\'urgence : le robot reprend tous ses gestes. Tape LEVER pour confirmer.')||'').trim()!=='LEVER')return;
     try{localStorage.setItem('ts:arret:lever',Date.now())}catch(x){}NOTE.set('arret:lever',JSON.stringify({q:Date.now(),par:WEB?webQui():''}))}
-  arretVue();toast('Demande envoyée : le robot la traite en 1 à 2 min')});
+  arretVue()});   // « envoyée » seulement quand Firebase l'a prise : coEcrire redessine la zone
 arretVue();setInterval(arretVue,60000);
 // 12/11 (J) : une connexion qui tombe (Extranet refusé de 9 h 25 à 16 h) ne se voyait que dans le log du robot
 (function(){
@@ -3686,13 +3693,14 @@ async function coEcrire(){if(await coEtat()!=='on'){coBouton();return}
   // 14/11 (Firebase) : seulement les clés changées ici, chacune avec son heure ; les autres restent telles quelles en ligne
   if(FB){const ks=[...(coSale||[])];coSale=new Set();if(!ks.length)return;const c={},q=webQui();
     for(const k of ks){const v=localStorage.getItem(k);c[k]=[v==null?0:CO_TXT.some(p=>k.startsWith(p))?v:1,+localStorage.getItem('ts:'+k)||Date.now(),q]}
-    try{await FB.ecrire(c)}catch(e){ks.forEach(k=>coSale.add(k));throw e}coErr=null;coBouton();coBandeau();clicsAttente();return}
+    coVol=new Set([...(coVol||[]),...ks]);   // en route : sans réseau, Firebase attend sans dire d'erreur
+    try{await FB.ecrire(c)}catch(e){ks.forEach(k=>coSale.add(k));throw e}finally{ks.forEach(k=>coVol.delete(k))}coErr=null;coBouton();coBandeau();clicsAttente();arretVue();return}
   const corps=JSON.stringify({maj:new Date().toISOString(),qui:WEB?webQui():'',coches:coSnap()});
   // 13/11 (J) : version web (page GitHub + compte Microsoft) : même fichier par navigateur, écrit dans OneDrive par Graph
   if(WEB){await webG(':/COCHES TABLEAU/coches-web-'+coId+'.json:/content',{method:'PUT',body:corps,headers:{'Content-Type':'application/json'}});coBouton();return}
   const f=await coDir.getFileHandle('coches-'+coId+'.json',{create:true}),w=await f.createWritable();
   await w.write(corps);await w.close();coBouton()}
-var coSale;   // clés changées depuis le dernier envoi (Firebase)
+var coSale,coVol;   // clés changées depuis le dernier envoi (Firebase) ; clés en route, pas encore reçues
 var coErr=null,coR=null,coMsgT=0;
 // 23/11 (J, décision du manager : « clics par Firebase seul », OneDrive a eu jusqu'à 2 h de retard) : un clic ne part que par Firebase.
 // Page locale (ouverte depuis OneDrive) : rien n'est écrit dans COCHES TABLEAU, on le dit clairement. Les anciens fichiers restent lus par le robot.
