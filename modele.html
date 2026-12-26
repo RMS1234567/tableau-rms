@@ -3003,12 +3003,14 @@ addEventListener('pointerup',e=>{const a=APPUI;APPUI=null;if(!a||SELM||e.button!
   if(dessous&&!haut.contains(document.querySelector('.wrap')))clicPb('ligne couverte par un autre élément',dessous,haut)},true);
 // 12/11 (J) : chaque tableau se trie en cliquant sur le titre d'une colonne (client, date, montant...) ; 2e clic : sens
 // inverse. Le choix est gardé pour chaque tableau et réappliqué à chaque mise à jour.
+// 25/12 (banc) : date sans année (« 28/12 ») : de l'année d'avant si elle tombe plus de « marge » jours dans le futur (60 dans un tableau : un RDV à venir reste devant)
+const anDe=(j,m,marge)=>{const a=+today.slice(0,4);return a+'-'+m+'-'+j>jrs(marge)?a-1:a};
 const MOIS={janv:1,fevr:2,mars:3,avr:4,mai:5,juin:6,juil:7,aout:8,sept:9,oct:10,nov:11,dec:12};
 function cleTri(td){
   // 15/12 (manager, « À planifier » dans le désordre) : une case peut donner sa clé de tri elle-même (data-tri), sans que le texte (rang, n° de BC) la fausse ; vide = en bas
   if(td&&td.dataset&&td.dataset.tri!==undefined){const v=td.dataset.tri.trim();return v===''?'':/^-?\d+(\.\d+)?$/.test(v)?parseFloat(v):v.toLowerCase()}
   const t=(td?td.innerText:'').trim().replace(/\s+/g,' ');let m;
-  if(m=t.match(/^(\d{2})\/(\d{2})(?:\/(\d{4}))?/))return +((m[3]||today.slice(0,4))+m[2]+m[1]);
+  if(m=t.match(/^(\d{2})\/(\d{2})(?:\/(\d{4}))?/))return +((m[3]||anDe(m[1],m[2],60))+m[2]+m[1]);
   if(m=t.match(/^(\d{1,2}) ([a-zéû]+)\.? (\d{4})/i)){const k=MOIS[m[2].normalize('NFD').replace(/[^a-z]/gi,'').toLowerCase().slice(0,4)]||MOIS[m[2].normalize('NFD').replace(/[^a-z]/gi,'').toLowerCase().slice(0,3)];if(k)return +(m[3]+String(k).padStart(2,'0')+m[1].padStart(2,'0'))}
   if(m=t.match(/^-?[\d  .]+(?:,\d+)?(?= ?(?:€|j\b|%|$))/))return parseFloat(m[0].replace(/[  .]/g,'').replace(',','.'));
   return t.toLowerCase()}
@@ -3451,8 +3453,8 @@ function retardVue(){
 /* ---------- contrôle agenda / Nexxio (J le 11/11) ---------- */
 const TYPES_ECART={sans:'Dans l\'agenda, pas de sous-traitant dans Nexxio',equipe:'Équipe différente',absent:'Dans Nexxio, absente de l\'agenda',date:'Date du RDV différente'};
 function ecartsAgenda(){
-  // J le 12/11 : tous les écarts depuis janvier (pas seulement 60 jours), pour que l'agenda et Nexxio soient fiables
-  const out=[], lo=today.slice(0,4)+'-01-01', hi=jrs(60), INV={};Object.entries(ASSO).forEach(([nom,e])=>{(INV[e]=INV[e]||[]).push(nom)});
+  // J le 12/11 : tous les écarts depuis janvier (pas seulement 60 jours), pour que l'agenda et Nexxio soient fiables ; 120 jours au moins (25/12 : au 1er janvier, ceux de décembre disparaissaient tous)
+  const out=[], lo=[today.slice(0,4)+'-01-01',jr(120)].sort()[0], hi=jrs(60), INV={};Object.entries(ASSO).forEach(([nom,e])=>{(INV[e]=INV[e]||[]).push(nom)});
   const S={};(D.sst||[]).forEach(x=>S[x.n_nexxio]=x);
   for(const [n,ev] of Object.entries(D.ag_rdv||{})){
     const s=S[n];if(!s||/annul/i.test(s.statut||''))continue;
@@ -3922,7 +3924,7 @@ function selAction(a){const L=[...SEL];
     const avant=L.map(n=>[n,NOTE.get('suiv:'+n)]);L.forEach(n=>NOTE.set('suiv:'+n,JSON.stringify({q:Date.now(),txt:r,d:'',par:WEB?webQui():''})));SEL.clear();selApplique();selBarre();suivi();journee();
     toast(L.length+' commande(s) mises à suivre',()=>{avant.forEach(([n,v])=>NOTE.set('suiv:'+n,v||''));suivi();journee()})}}
 // 3. fil d'activité d'une commande (dans la fiche)
-function filActivite(n,o,x){const E=[],A=2026;const iso=(d,h)=>{const m=/^(\d{2})\/(\d{2})(?: (\d{2}:\d{2}))?/.exec(d||'');return m?A+'-'+m[2]+'-'+m[1]+'T'+(m[3]||'00:00'):(d||'')+(h?'T'+h:'')};
+function filActivite(n,o,x){const E=[];const iso=(d,h)=>{const m=/^(\d{2})\/(\d{2})(?: (\d{2}:\d{2}))?/.exec(d||'');return m?anDe(m[1],m[2],1)+'-'+m[2]+'-'+m[1]+'T'+(m[3]||'00:00'):(d||'')+(h?'T'+h:'')};
   const l=[...L].reverse().find(y=>y.n_nexxio===n)||{};
   if((o.sst||{}).date||(o.bc||{}).jour)E.push([((o.sst||{}).date||(o.bc||{}).jour),'Commande passée']);
   if(l.jour)E.push([l.jour+'T'+(l.heure||'00:00'),'BC reçu et traité par le robot ('+(l.statut||'')+')']);
